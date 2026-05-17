@@ -153,31 +153,45 @@ function deleteTransaction(id) {
 function renderBudgets() {
   const el = document.getElementById('budget-list');
   if (!el) return;
-  const currentMonth = new Date().toISOString().slice(0,7);
+  const currentMonth = new Date().toISOString().slice(0, 7);
+  const cats = Object.keys(state.budgets || {});
   
-  let html = '';
-  for (const cat in state.budgets) {
+  if (!cats.length) {
+    el.innerHTML = '<div class="text-muted" style="font-size:13px;padding:8px 0">No budget limits set yet.</div>';
+    return;
+  }
+
+  el.innerHTML = cats.map(cat => {
     const limit = state.budgets[cat];
     const spent = state.transactions
-      .filter(t => t.type==='expense' && t.cat===cat && t.date.startsWith(currentMonth))
+      .filter(t => t.type === 'expense' && t.cat === cat && t.date.startsWith(currentMonth))
       .reduce((sum, t) => sum + t.amount, 0);
     
-    const pct = Math.min(100, Math.round((spent / limit) * 100)) || 0;
-    const isOver = spent > limit;
+    const pctUsed = Math.min(100, Math.round((spent / limit) * 100)) || 0;
+    const overBudget = spent > limit;
 
-    html += `
-      <div style="margin-bottom:14px">
-        <div class="flex justify-between" style="font-size:12px;margin-bottom:4px">
-          <div style="font-weight:500">${cat}</div>
-          <div class="${isOver?'text-red':'text-muted'}">${fmt(spent)} / ${fmt(limit)} € (${pct}%)</div>
+    // Choix de la couleur selon le niveau d'utilisation du budget
+    let progressColor = 'var(--green)';
+    if (overBudget) {
+      progressColor = 'var(--red)';
+    } else if (pctUsed > 75) {
+      progressColor = 'var(--amber)';
+    }
+
+    return `
+      <div style="margin-bottom: 16px;">
+        <div class="flex justify-between items-center" style="margin-bottom: 6px; font-size: 13px;">
+          <div style="font-weight: 500; color: var(--text); font-family: var(--font-sans);">${cat}</div>
+          <div style="font-family: var(--font-mono); font-size: 12px; color: ${overBudget ? 'var(--red)' : 'var(--text2)'};">
+            ${fmt(spent)} / ${fmt(limit)} € (${pctUsed}%)
+          </div>
         </div>
-        <div class="progress-bar">
-          <div class="progress-fill ${isOver?'bg-red':''}" style="width: ${pct}%"></div>
+        <div class="progress-bar" style="height: 6px; background: var(--bg4); border-radius: 4px; overflow: hidden;">
+          <div class="progress-fill" style="width: ${pctUsed}%; height: 100%; background: ${progressColor}; border-radius: 4px; transition: width 0.3s ease;"></div>
         </div>
       </div>
     `;
-  }
-  el.innerHTML = html || '<div class="text-muted" style="font-size:13px">No budget limits set.</div>';
+  }).join('');
 }
 
 function addBudget() {
