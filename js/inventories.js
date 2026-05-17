@@ -1,0 +1,222 @@
+// js/inventories.js
+
+function renderInventories() {
+  if (!state) return;
+
+  // Sécurité d'initialisation du schéma pour tes missions RGIS
+  if (!state.inventories) state.inventories = [];
+  if (!state.invCounter) state.invCounter = 1;
+
+  renderOpenInventories();
+  renderClosedInventories();
+  renderInventoryStats();
+  updateStoreAutocomplete();
+}
+
+// 1. FORMULAIRE : AJOUTER UN INVENTAIRE (DONNÉE TYPÉE TIME NATIVE)
+function addInventory() {
+  const store = document.getElementById('inv-store').value.trim();
+  const date = document.getElementById('inv-date').value;
+  const time = document.getElementById('inv-time').value; // Récupère le format standard "HH:MM" de l'input
+  const place = document.getElementById('inv-place').value;
+
+  if (!store || !date || !time) return alert('Please fill Store Name, Date, and Time');
+
+  const newInv = {
+    id: state.invCounter++,
+    store,
+    date,
+    time, // Stocké proprement pour tes futurs scripts de rappels/notifications
+    place,
+    done: false,
+    hours: 0,
+    pph: 0,
+    accuracy: 0,
+    paid: false
+  };
+
+  state.inventories.push(newInv);
+  save(); 
+  renderAll();
+
+  // Reset du formulaire
+  document.getElementById('inv-store').value = '';
+  document.getElementById('inv-time').value = '';
+}
+
+// Génère la liste des suggestions uniques basées sur l'historique de Supabase
+function updateStoreAutocomplete() {
+  const datalist = document.getElementById('stores-autocomplete');
+  if (!datalist || !state.inventories) return;
+
+  // Extraction des noms, suppression des doublons avec un Set, et tri alphabétique
+  const uniqueStores = [...new Set(state.inventories.map(i => i.store))]
+    .filter(Boolean)
+    .sort();
+
+  // Injection des options HTML
+  datalist.innerHTML = uniqueStores
+    .map(storeName => `<option value="${storeName}"></option>`)
+    .join('');
+}
+
+// 2. RENDU DU TABLEAU DES MISSIONS À VENIR (OPEN) - FORMAT 24H SÉCURISÉ
+function renderOpenInventories() {
+  const el = document.getElementById('open-inventories');
+  if (!el) return;
+
+  const opens = state.inventories.filter(i => !i.done);
+  
+  el.innerHTML = opens.map(i => {
+    // Sécurité pour s'assurer que l'heure s'affiche au format HH:MM (24h)
+    let timeDisplay = i.time;
+    if (i.time && i.time.includes(':')) {
+      const [hours, minutes] = i.time.split(':');
+      timeDisplay = `${hours.padStart(2, '0')}:${minutes.padStart(2, '0')}`;
+    }
+
+    return `
+      <tr>
+        <td>
+          <input type="checkbox" class="sub-check" style="width:18px; height:18px; cursor:pointer;" onclick="checkInventoryDone(${i.id})">
+        </td>
+        <td><span class="badge badge-blue">#INV-${i.id}</span></td>
+        <td>${i.date}</td>
+        <td style="font-family:var(--font-mono); font-weight:500;">${timeDisplay}</td>
+        <td style="color:var(--text); font-weight:500">${i.store}</td>
+        <td><span class="badge ${i.place === 'Direct' ? 'badge-green' : 'badge-amber'}">${i.place}</span></td>
+        <td>
+          <button class="btn btn-sm btn-icon btn-red" onclick="deleteInventory(${i.id})">✕</button>
+        </td>
+      </tr>
+    `;
+  }).join('') || '<tr><td colspan="7" style="text-align:center; padding:20px; color:var(--text3)">No scheduled inventories</td></tr>';
+}
+
+// 3. ACTION : COCHER LA CHECKBOX -> PASSE EN ARCHIVE (CLOSED)
+function checkInventoryDone(id) {
+  const inv = state.inventories.find(i => i.id === id);
+  if (inv) {
+    inv.done = true;
+    save();
+    renderAll();
+    
+  }
+}
+
+// 4. RENDU DU TABLEAU DES MISSIONS EFFECTUÉES (CLOSED)
+function renderClosedInventories() {
+  const el = document.getElementById('closed-inventories');
+  if (!el) return;
+
+  const closed = state.inventories.filter(i => i.done);
+
+  el.innerHTML = closed.map(i => `
+    <tr>
+      <td><span class="badge badge-green">#INV-${i.id}</span></td>
+      <td>${i.date}</td>
+      <td style="font-weight:500">${i.store}</td>
+      <td>${i.hours > 0 ? i.hours + ' h' : '—'}</td>
+      <td class="${i.pph >= 100 ? 'text-green' : 'text-amber'}">${i.pph > 0 ? i.pph + ' %' : '—'}</td>
+      <td>${i.accuracy > 0 ? i.accuracy + ' %' : '—'}</td>
+      <td><span class="badge ${i.place === 'Direct' ? 'badge-green' : 'badge-amber'}">${i.place}</span></td>
+      <td>
+        <button class="btn btn-sm ${i.paid ? 'btn-green' : 'btn-red'}" style="padding:3px 8px; font-size:11px; min-width:70px;" onclick="toggleInvPaid(${i.id})">
+          ${i.paid ? '✓ Paid' : '◯ Unpaid'}
+        </button>
+      </td>
+      <td>
+        <div class="flex gap4">
+          <button class="btn btn-sm btn-icon btn-amber" onclick="openInventoryEdit(${i.id})">✎</button>
+          <button class="btn btn-sm btn-icon btn-red" onclick="deleteInventory(${i.id})">✕</button>
+        </div>
+      </td>
+    </tr>
+  `).join('') || '<tr><td colspan="9" style="text-align:center; padding:20px; color:var(--text3)">No completed archives</td></tr>';
+}
+
+// 5. MODAL ÉDITION : OUVERTURE ET CHARGEMENT
+function openInventoryEdit(id) {
+  const inv = state.inventories.find(i => i.id === id);
+  if (!inv) return;
+
+  document.getElementById('edit-inv-id').value = inv.id;
+  document.getElementById('edit-inv-hours').value = inv.hours || '';
+  document.getElementById('edit-inv-pph').value = inv.pph || '';
+  document.getElementById('edit-inv-accuracy').value = inv.accuracy || '';
+
+  openModal('modal-inv-edit');
+}
+
+// 6. MODAL ÉDITION : ENREGISTRER LA PERFORMANCE METRICS
+function saveInventoryEdit() {
+  const id = parseInt(document.getElementById('edit-inv-id').value);
+  const inv = state.inventories.find(i => i.id === id);
+  
+  if (inv) {
+    inv.hours = parseFloat(document.getElementById('edit-inv-hours').value) || 0;
+    inv.pph = parseInt(document.getElementById('edit-inv-pph').value) || 0;
+    inv.accuracy = parseFloat(document.getElementById('edit-inv-accuracy').value) || 0;
+
+    save();
+    renderAll();
+    closeModal('modal-inv-edit');
+  }
+}
+
+// 7. ACTION : TOGGLE STATUS POUR LA CONFIRMATION DE PAIEMENT
+function toggleInvPaid(id) {
+  const inv = state.inventories.find(i => i.id === id);
+  if (inv) {
+    inv.paid = !inv.paid;
+    save();
+    renderAll();
+  }
+}
+
+// 8. ACTION : SUPPRIMER UNE MISSIONS
+function deleteInventory(id) {
+  if (!confirm('Delete this inventory mission entry permanently?')) return;
+  state.inventories = state.inventories.filter(i => i.id !== id);
+  save();
+  renderAll();
+}
+
+// 9. CALCULS ET RENDU DES KPIS DE RENDEMENT (RGIS Track Record)
+function renderInventoryStats() {
+  const el = document.getElementById('inv-stats');
+  if (!el) return;
+
+  const closed = state.inventories ? state.inventories.filter(i => i.done) : [];
+  const totalMissions = closed.length;
+  
+  const totalHours = closed.reduce((sum, i) => sum + (i.hours || 0), 0);
+  
+  const pphTrades = closed.filter(i => i.pph > 0);
+  const avgPph = pphTrades.length ? Math.round(pphTrades.reduce((sum, i) => sum + i.pph, 0) / pphTrades.length) : 0;
+  
+  const unpaidCount = closed.filter(i => !i.paid).length;
+
+  el.innerHTML = `
+    <div class="stat" style="border-left:3px solid var(--green)">
+      <div class="stat-label">COMPLETED MISSIONS</div>
+      <div class="stat-val neu">${totalMissions}</div>
+      <div class="stat-sub">Archived tasks</div>
+    </div>
+    <div class="stat" style="border-left:3px solid var(--blue)">
+      <div class="stat-label">TOTAL HOURS WORKED</div>
+      <div class="stat-val neu">${totalHours.toFixed(1)} h</div>
+      <div class="stat-sub">Accumulated runtime</div>
+    </div>
+    <div class="stat" style="border-left:3px solid var(--purple)">
+      <div class="stat-label">AVERAGE PPH SCORE</div>
+      <div class="stat-val ${avgPph >= 100 ? 'pos' : 'neu'}">${avgPph > 0 ? avgPph + ' %' : '—'}</div>
+      <div class="stat-sub">Performance velocity</div>
+    </div>
+    <div class="stat" style="border-left:3px solid var(--red)">
+      <div class="stat-label">UNPAID INVENTORIES</div>
+      <div class="stat-val ${unpaidCount > 0 ? 'neg' : 'pos'}">${unpaidCount}</div>
+      <div class="stat-sub">Pending RGIS transfers</div>
+    </div>
+  `;
+}

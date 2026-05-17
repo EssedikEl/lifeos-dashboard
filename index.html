@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>LifeOS - Dashboard</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+  <div id="nav">
+    <div class="nav-logo">LIFE<span>OS</span></div>
+    <div class="nav-tab active" onclick="showPage('overview')">Overview</div>
+    <div class="nav-tab" onclick="showPage('life')">Life & Budget</div>
+    <div class="nav-tab" onclick="showPage('trading')">Trading</div>
+    <div class="nav-tab" onclick="showPage('inventories')">RGIS Inventories</div>
+  </div>
+
+  <div id="app">
+
+    <div id="page-main" class="page active">
+      <div class="mb24">
+        <div class="flex items-center justify-between mb16">
+          <div>
+            <div style="font-size:22px;font-weight:700;letter-spacing:-0.5px">Net Worth Overview</div>
+            <div class="text-muted" style="font-size:13px;margin-top:3px">Your financials at a glance</div>
+          </div>
+          <button class="btn btn-green" onclick="openModal('modal-account-edit')">Edit Accounts</button>
+        </div>
+        
+        <div class="grid5 mb16" id="account-cards"></div>
+        
+        <div class="card">
+          <div class="card-title">Recent Movements</div>
+          <div class="tbl-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Description</th>
+                  <th>Account</th>
+                  <th>Amount</th>
+                  <th>Balance After</th>
+                </tr>
+              </thead>
+              <tbody id="movements-list"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="page-life" class="page">
+      <div class="flex gap16 mb16" style="flex-wrap:wrap">
+        <div style="flex:1;min-width:260px">
+          <div class="sec-head"><div class="sec-title">Add Transaction</div></div>
+          <div class="card">
+            <div class="form-row cols2">
+              <div class="form-group"><div class="form-label">Type</div>
+                <select id="tx-type"><option value="expense">Expense</option><option value="income">Income</option></select>
+              </div>
+              <div class="form-group"><div class="form-label">Date</div><input type="date" id="tx-date"></div>
+            </div>
+            <div class="form-row">
+              <div class="form-group"><div class="form-label">Description</div><input type="text" id="tx-desc" placeholder="e.g. Groceries at Carrefour"></div>
+            </div>
+            <div class="form-row cols2">
+              <div class="form-group"><div class="form-label">Category</div>
+                <select id="tx-cat">
+                  <option>Groceries</option><option>Rent</option><option>Transport</option><option>Dining</option><option>Healthcare</option><option>Entertainment</option><option>Utilities</option><option>Clothing</option><option>Salary</option><option>Freelance</option><option>Other</option>
+                </select>
+              </div>
+              <div class="form-group"><div class="form-label">Amount (€)</div><input type="number" id="tx-amount" placeholder="0.00" min="0" step="0.01"></div>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <div class="form-label">Account</div>
+                <select id="tx-account" style="display:none;"></select>
+                <div class="acct-pills" id="tx-acct-pills"></div>
+              </div>
+            </div>
+            <button class="btn btn-green w100 mt8" onclick="addTransaction()">Add Transaction</button>
+          </div>
+        </div>
+        
+        <div style="flex:1;min-width:260px">
+          <div class="sec-head">
+            <div class="sec-title">Budget Limits</div>
+            <button class="btn btn-sm" onclick="openModal('modal-budget')">+ Add</button>
+          </div>
+          <div class="card" id="budget-list" style="max-height:320px;overflow-y:auto"></div>
+        </div>
+      </div>
+
+      <div class="card mb16">
+        <div class="sec-head">
+          <div class="sec-title">Monthly Subscriptions</div>
+          <button class="btn btn-sm" onclick="openModal('modal-sub')">+ Add</button>
+        </div>
+        <div style="font-size:12px;color:var(--text3);margin-bottom:12px">Active this month — check off when paid</div>
+        
+        <div id="sub-list"></div>
+        <div id="sub-empty" class="text-muted" style="font-size:13px;padding:8px 0;display:none">All subscriptions paid for this month ✓</div>
+        <hr style="margin: 20px 0; border-top: 1px solid var(--border);">
+        <div class="sec-head"><div class="sec-title">Manage All Subscriptions</div></div>
+        <div id="sub-manage-list"></div>
+      </div>
+
+      <div class="card">
+        <div class="sec-head">
+          <div class="sec-title">Transaction History</div>
+          <div class="flex gap8">
+            <select id="filter-month" style="width:auto;font-size:12px" onchange="renderTransactions()">
+              <option value="all">All time</option>
+            </select>
+            <select id="filter-type" style="width:auto;font-size:12px" onchange="renderTransactions()">
+              <option value="all">All</option><option value="income">Income</option><option value="expense">Expense</option>
+            </select>
+          </div>
+        </div>
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr><th>Date</th><th>Description</th><th>Category</th><th>Account</th><th>Amount</th><th></th></tr></thead>
+            <tbody id="tx-list"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div id="page-trading" class="page">
+      <div class="flex gap16 mb16 trading-layout" style="align-items:flex-start;flex-wrap:wrap">
+        <div style="flex:1;min-width:280px">
+          <div class="sec-head"><div class="sec-title">Add Trade</div></div>
+          <div class="card">
+            <div class="form-row cols2">
+              <div class="form-group"><div class="form-label">Side</div>
+                <select id="trade-side" onchange="toggleSellField()">
+                  <option value="buy">BUY</option><option value="sell">SELL</option>
+                </select>
+              </div>
+              <div class="form-group"><div class="form-label">Date</div><input type="date" id="trade-date"></div>
+            </div>
+            
+            <div id="sell-link-row" class="form-row" style="display:none">
+              <div class="form-group"><div class="form-label">Link to BUY Trade ID</div>
+                <select id="trade-link-buy" onchange="autoFillSellInfo()"><option value="">— Select open BUY position —</option></select>
+              </div>
+            </div>
+
+            <div class="form-row cols2">
+              <div class="form-group"><div class="form-label">Pair (e.g. BTC-USDC)</div><input type="text" id="trade-pair" placeholder="BTC-USDC" style="text-transform:uppercase"></div>
+              <div class="form-group"><div class="form-label">Amount (crypto)</div><input type="number" id="trade-amount" placeholder="0.001" step="any" oninput="calcTotal()"></div>
+            </div>
+            <div class="form-row cols3">
+              <div class="form-group"><div class="form-label">Price (USDC)</div><input type="number" id="trade-price" placeholder="0.00" step="any" oninput="calcTotal()"></div>
+              <div class="form-group"><div class="form-label">Fees (USDC)</div><input type="number" id="trade-fees" placeholder="0.00" step="any" value="0" oninput="calcTotal()"></div>
+              <div class="form-group"><div class="form-label">Total (USDC)</div><input type="number" id="trade-total" placeholder="0.00" step="any" oninput="calcFromTotal()"></div>
+            </div>
+            <div class="form-row">
+              <div class="form-group"><div class="form-label">Notes (optional)</div><input type="text" id="trade-notes" placeholder="Strategy, target..."></div>
+            </div>
+            <button class="btn btn-green w100" onclick="addTrade()">Add Trade</button>
+          </div>
+        </div>
+        
+        <div style="flex:2;min-width:300px">
+          <div class="sec-head"><div class="sec-title">P&L Summary</div></div>
+          <div class="grid4 mb16" id="pnl-stats"></div>
+          
+          <div class="sec-head"><div class="sec-title">Portfolio Allocation</div></div>
+          <div class="chart-container">
+            <svg width="160" height="160" viewBox="0 0 42 42" id="donut-chart" style="transform: rotate(-90deg); border-radius: 50%;"></svg>
+            <div class="chart-legend" id="chart-legend"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card mb16">
+        <div class="sec-head">
+            <div class="sec-title">Open Positions (BUY)</div>
+            <button class="btn btn-sm" onclick="refreshPrices()" id="refresh-btn">Refresh Prices Now</button>
+        </div>
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr><th>#ID</th><th>Date</th><th>Pair</th><th>Amount</th><th>Buy Price</th><th>Fees</th><th>Paid (USDC)</th><th>Current Price</th><th>Current Value</th><th>Unrealized P&L</th><th>% Change</th><th></th></tr></thead>
+            <tbody id="open-positions"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="sec-head"><div class="sec-title">Closed Trades</div></div>
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr><th>BUY ID</th><th>Date Buy</th><th>Date Sell</th><th>Pair</th><th>Amount</th><th>Buy Price</th><th>Sell Price</th><th>Total Fees</th><th>Invested</th><th>Returned</th><th>P&L</th><th>ROI</th><th></th></tr></thead>
+            <tbody id="closed-trades"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div id="page-inventories" class="page">
+      <div class="flex gap16 mb16 trading-layout" style="align-items:flex-start; flex-wrap:wrap">
+        <div style="flex:1; min-width:280px">
+          <div class="sec-head"><div class="sec-title">Plan New Inventory</div></div>
+          <div class="card">
+            <div class="form-row">
+              <div class="form-group">
+                <div class="form-label">Store Name</div>
+                <input type="text" id="inv-store" placeholder="e.g. Auchan Englos" list="stores-autocomplete">
+                <datalist id="stores-autocomplete"></datalist>
+              </div>
+            </div>
+            <div class="form-row cols2">
+              <div class="form-group">
+                <div class="form-label">Date</div>
+                <input type="date" id="inv-date">
+              </div>
+              <div class="form-group">
+                <div class="form-label">Time</div>
+                <input type="time" id="inv-time">
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <div class="form-label">Meeting Place</div>
+                <select id="inv-place">
+                  <option value="Direct">Direct (Sur place)</option>
+                  <option value="B&M">B&M (Rendez-vous agence)</option>
+                </select>
+              </div>
+            </div>
+            <button class="btn btn-green w100 mt8" onclick="addInventory()">Schedule Inventory</button>
+          </div>
+        </div>
+        
+        <div style="flex:2; min-width:300px">
+          <div class="sec-head"><div class="sec-title">RGIS Track Record</div></div>
+          <div class="grid4 mb16" id="inv-stats"></div>
+        </div>
+      </div>
+
+      <div class="card mb16">
+        <div class="sec-head"><div class="sec-title">Upcoming Missions (Open)</div></div>
+        <div class="tbl-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Done?</th>
+                <th>#ID</th>
+                <th>Date</th>
+                <th>Time</th>
+                <th>Store</th>
+                <th>Meeting Place</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="open-inventories"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="sec-head"><div class="sec-title">Archived Missions (Closed)</div></div>
+        <div class="tbl-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>#ID</th>
+                <th>Date</th>
+                <th>Store</th>
+                <th>Hours Worked</th>
+                <th>PPH Score</th>
+                <th>Accuracy</th>
+                <th>Meeting</th>
+                <th>Paid Stat</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="closed-inventories"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+  </div> <div class="modal-overlay" id="modal-account-edit">
+    <div class="modal">
+      <div class="modal-title">Edit Accounts <button class="modal-close" onclick="closeModal('modal-account-edit')">✕</button></div>
+      <div id="acct-edit-list"></div>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="modal-budget">
+    <div class="modal">
+      <div class="modal-title">Add Budget Limit <button class="modal-close" onclick="closeModal('modal-budget')">✕</button></div>
+      <div class="form-row"><div class="form-group"><div class="form-label">Category</div>
+        <select id="budget-cat">
+          <option>Groceries</option><option>Rent</option><option>Transport</option><option>Dining</option><option>Healthcare</option><option>Entertainment</option><option>Utilities</option><option>Clothing</option><option>Other</option>
+        </select>
+      </div></div>
+      <div class="form-row"><div class="form-group"><div class="form-label">Monthly Limit (€)</div><input type="number" id="budget-limit" placeholder="200"></div></div>
+      <button class="btn btn-green w100 mt8" onclick="addBudget()">Save Limit</button>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="modal-sub">
+    <div class="modal">
+      <div class="modal-title">Add Subscription <button class="modal-close" onclick="closeModal('modal-sub')">✕</button></div>
+      <div class="form-row"><div class="form-group"><div class="form-label">Name</div><input type="text" id="sub-name" placeholder="Netflix, Spotify..."></div></div>
+      <div class="form-row cols2">
+        <div class="form-group"><div class="form-label">Amount (€)</div><input type="number" id="sub-amount" placeholder="9.99"></div>
+        <div class="form-group"><div class="form-label">Account</div><select id="sub-account" style="width:100%"></select></div>
+      </div>
+      <button class="btn btn-green w100 mt8" onclick="addSubscription()">Add Subscription</button>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="modal-trade-edit">
+    <div class="modal">
+      <div class="modal-title">Modifier le Trade <button class="modal-close" onclick="closeModal('modal-trade-edit')">✕</button></div>
+      <input type="hidden" id="edit-trade-id">
+      <div class="form-row cols2">
+        <div class="form-group"><div class="form-label">Date</div><input type="date" id="edit-trade-date"></div>
+        <div class="form-group"><div class="form-label">Paire</div><input type="text" id="edit-trade-pair" placeholder="BTCUSDC"></div>
+      </div>
+      <div class="form-row cols3">
+        <div class="form-group"><div class="form-label">Quantité</div><input type="number" id="edit-trade-amount" step="any" oninput="calcEditTotal()"></div>
+        <div class="form-group"><div class="form-label">Prix d'exécution</div><input type="number" id="edit-trade-price" step="any" oninput="calcEditTotal()"></div>
+        <div class="form-group"><div class="form-label">Frais ($)</div><input type="number" id="edit-trade-fees" step="any" oninput="calcEditTotal()"></div>
+      </div>
+      <div class="form-row"><div class="form-group"><div class="form-label">Total ($)</div><input type="number" id="edit-trade-total" step="any" readonly></div></div>
+      <div class="form-row"><div class="form-group"><div class="form-label">Notes</div><input type="text" id="edit-trade-notes"></div></div>
+      <button class="btn btn-amber w100 mt8" onclick="saveTradeEdit()">Enregistrer les modifications</button>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="modal-inv-edit">
+    <div class="modal">
+      <div class="modal-title">Log Inventory Performance <button class="modal-close" onclick="closeModal('modal-inv-edit')">✕</button></div>
+      <input type="hidden" id="edit-inv-id">
+      <div class="form-row"><div class="form-group"><div class="form-label">Hours Worked</div><input type="number" id="edit-inv-hours" step="0.1" placeholder="e.g. 4.5"></div></div>
+      <div class="form-row cols2">
+        <div class="form-group"><div class="form-label">PPH Score (%)</div><input type="number" id="edit-inv-pph" step="1" placeholder="e.g. 110"></div>
+        <div class="form-group"><div class="form-label">Accuracy Score (%)</div><input type="number" id="edit-inv-accuracy" step="0.01" placeholder="e.g. 99.8"></div>
+      </div>
+      <button class="btn btn-amber w100 mt8" onclick="saveInventoryEdit()">Save Performance Metrics</button>
+    </div>
+  </div>
+
+  <script src="js/supabase.js"></script>
+  <script src="js/overview.js"></script>
+  <script src="js/life.js"></script>
+  <script src="js/trading.js"></script>
+  <script src="js/inventories.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
