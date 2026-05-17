@@ -104,13 +104,37 @@ function checkInventoryDone(id) {
   }
 }
 
-// 4. RENDU DU TABLEAU DES MISSIONS EFFECTUÉES (CLOSED)
+// 4. RENDU DU TABLEAU DES MISSIONS EFFECTUÉES (CLOSED) - AVEC FILTRES DYNAMIQUES
 function renderClosedInventories() {
   const el = document.getElementById('closed-inventories');
   if (!el) return;
 
-  const closed = state.inventories.filter(i => i.done);
+  // 1. Initialiser la liste complète des missions terminées
+  let closed = state.inventories ? state.inventories.filter(i => i.done) : [];
 
+  // 2. Filtre par statut de paiement
+  const payFilter = document.getElementById('filter-inv-paid')?.value || 'all';
+  if (payFilter === 'paid') {
+    closed = closed.filter(i => i.paid);
+  } else if (payFilter === 'unpaid') {
+    closed = closed.filter(i => !i.paid);
+  }
+
+  // 3. Filtre par période de dates (Chronologique)
+  const startDate = document.getElementById('filter-inv-start')?.value || '';
+  const endDate = document.getElementById('filter-inv-end')?.value || '';
+
+  if (startDate) {
+    closed = closed.filter(i => i.date >= startDate);
+  }
+  if (endDate) {
+    closed = closed.filter(i => i.date <= endDate);
+  }
+
+  // 4. Tri par date décroissante (les plus récents en premier)
+  closed.sort((a, b) => b.date.localeCompare(a.date));
+
+  // 5. Génération du HTML
   el.innerHTML = closed.map(i => `
     <tr>
       <td><span class="badge badge-green">#INV-${i.id}</span></td>
@@ -132,7 +156,15 @@ function renderClosedInventories() {
         </div>
       </td>
     </tr>
-  `).join('') || '<tr><td colspan="9" style="text-align:center; padding:20px; color:var(--text3)">No completed archives</td></tr>';
+  `).join('') || '<tr><td colspan="9" style="text-align:center; padding:20px; color:var(--text3)">No matching archives found</td></tr>';
+}
+
+// Fonction Bonus : Réinitialiser rapidement les filtres de date
+function clearInventoryFilters() {
+  if (document.getElementById('filter-inv-start')) document.getElementById('filter-inv-start').value = '';
+  if (document.getElementById('filter-inv-end')) document.getElementById('filter-inv-end').value = '';
+  if (document.getElementById('filter-inv-paid')) document.getElementById('filter-inv-paid').value = 'all';
+  renderClosedInventories();
 }
 
 // 5. MODAL ÉDITION : OUVERTURE ET CHARGEMENT
