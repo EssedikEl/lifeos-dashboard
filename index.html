@@ -154,7 +154,7 @@
             <div class="form-row cols3">
               <div class="form-group"><div class="form-label">Price (USDC)</div><input type="number" id="trade-price" placeholder="0.00" step="any" oninput="calcTotal()"></div>
               <div class="form-group"><div class="form-label">Fees (USDC)</div><input type="number" id="trade-fees" placeholder="0.00" step="any" value="0" oninput="calcTotal()"></div>
-              <div class="form-group"><div class="form-label">Total (USDC)</div><input type="number" id="trade-total" placeholder="0.00" step="any" oninput="calcFromTotal()"></div>
+              <div class="form-group"><div class="form-label">Total (USDC)</div><input type="number" id="trade-total" placeholder="0.00" step="any" oninput="calcTotal()"></div>
             </div>
             <div class="form-row">
               <div class="form-group"><div class="form-label">Notes (optional)</div><input type="text" id="trade-notes" placeholder="Strategy, target..."></div>
@@ -263,14 +263,12 @@
       <div class="card">
         <div class="sec-head" style="flex-wrap: wrap; gap: 12px;">
           <div class="sec-title">Archived Missions (Closed)</div>
-          
           <div class="flex gap8" style="flex-wrap: wrap; align-items: center;">
             <select id="filter-inv-paid" style="width:auto; font-size:12px;" onchange="renderClosedInventories()">
               <option value="all">All Payments</option>
               <option value="paid">✓ Paid Only</option>
               <option value="unpaid">◯ Unpaid Only</option>
             </select>
-            
             <div class="flex items-center gap4" style="font-size: 11px; color: var(--text2);">
               <span>From:</span>
               <input type="date" id="filter-inv-start" style="width:auto; font-size:11px; padding: 4px 8px;" onchange="renderClosedInventories()">
@@ -280,7 +278,6 @@
             </div>
           </div>
         </div>
-        
         <div class="tbl-wrap">
           <table>
             <thead>
@@ -326,11 +323,26 @@
     <div class="modal">
       <div class="modal-title">Add Subscription <button class="modal-close" onclick="closeModal('modal-sub')">✕</button></div>
       <div class="form-row"><div class="form-group"><div class="form-label">Name</div><input type="text" id="sub-name" placeholder="Netflix, Spotify..."></div></div>
-      <div class="form-row cols2">
-        <div class="form-group"><div class="form-label">Amount (€)</div><input type="number" id="sub-amount" placeholder="9.99"></div>
+      <div class="form-row cols3">
+        <div class="form-group"><div class="form-label">Amount (€)</div><input type="number" id="sub-amount" placeholder="9.99" step="0.01"></div>
+        <div class="form-group"><div class="form-label">Renewal Day (1-31)</div><input type="number" id="sub-renewal-day" placeholder="5" min="1" max="31"></div>
         <div class="form-group"><div class="form-label">Account</div><select id="sub-account" style="width:100%"></select></div>
       </div>
       <button class="btn btn-green w100 mt8" onclick="addSubscription()">Add Subscription</button>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="modal-sub-edit">
+    <div class="modal">
+      <div class="modal-title">Edit Subscription <button class="modal-close" onclick="closeModal('modal-sub-edit')">✕</button></div>
+      <input type="hidden" id="edit-sub-id">
+      <div class="form-row"><div class="form-group"><div class="form-label">Name</div><input type="text" id="edit-sub-name"></div></div>
+      <div class="form-row cols3">
+        <div class="form-group"><div class="form-label">Amount (€)</div><input type="number" id="edit-sub-amount" step="0.01"></div>
+        <div class="form-group"><div class="form-label">Renewal Day (1-31)</div><input type="number" id="edit-sub-renewal-day" min="1" max="31"></div>
+        <div class="form-group"><div class="form-label">Account</div><select id="edit-sub-account" style="width:100%"></select></div>
+      </div>
+      <button class="btn btn-amber w100 mt8" onclick="saveSubEdit()">Save Subscription</button>
     </div>
   </div>
 
@@ -340,7 +352,7 @@
       <input type="hidden" id="edit-trade-id">
       <div class="form-row cols2">
         <div class="form-group"><div class="form-label">Date</div><input type="date" id="edit-trade-date"></div>
-        <div class="form-group"><div class="form-label">Paire</div><input type="text" id="edit-trade-pair" placeholder="BTCUSDC"></div>
+        <div class="form-group"><div class="form-label">Paire</div><input type="text" id="edit-trade-pair" style="text-transform:uppercase"></div>
       </div>
       <div class="form-row cols3">
         <div class="form-group"><div class="form-label">Quantité</div><input type="number" id="edit-trade-amount" step="any" oninput="calcEditTotal()"></div>
