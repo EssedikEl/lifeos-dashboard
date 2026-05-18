@@ -5,6 +5,28 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>LifeOS - Dashboard</title>
   <link rel="stylesheet" href="css/style.css">
+  <style>
+    /* Styles additionnels spécifiques pour l'Agenda et la Vue du jour */
+    .agenda-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; text-align: center; }
+    .agenda-header-day { font-size: 10px; font-weight: 600; color: var(--text3); text-transform: uppercase; padding: 4px 0; }
+    .agenda-day { background: var(--bg3); border: 1px solid var(--border); border-radius: 6px; aspect-ratio: 1; display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 6px 4px; font-family: var(--font-mono); font-size: 11px; position: relative; color: var(--text2); }
+    .agenda-day.current-month { color: var(--text); }
+    .agenda-day.today { border-color: var(--green); background: var(--green-bg); }
+    .agenda-dots { display: flex; gap: 3px; justify-content: center; width: 100%; min-height: 6px; margin-top: 2px; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+    .dot-sub { background-color: var(--red); }
+    .dot-rgis { background-color: var(--amber); }
+    .dot-task { background-color: var(--blue); }
+    .dot-bday { background-color: var(--purple); }
+    .day-num { font-weight: 500; }
+    
+    /* Style de la légende de l'agenda */
+    .agenda-legend { display: flex; gap: 16px; justify-content: center; align-items: center; margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--border); font-size: 11px; color: var(--text2); font-family: var(--font-sans); font-weight: 500; }
+    .legend-dot-item { display: flex; align-items: center; gap: 6px; }
+    
+    .today-item { display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; background: var(--bg3); border: 1px solid var(--border); border-radius: 6px; margin-bottom: 8px; font-size: 13px; }
+    .today-empty { text-align: center; color: var(--text3); padding: 30px 0; font-size: 13px; }
+  </style>
 </head>
 <body>
 
@@ -14,6 +36,7 @@
     <div class="nav-tab" onclick="showPage('life')">Life & Budget</div>
     <div class="nav-tab" onclick="showPage('trading')">Trading</div>
     <div class="nav-tab" onclick="showPage('inventories')">RGIS Inventories</div>
+    <div class="nav-tab" onclick="showPage('tasks')">Tasks & Events</div>
   </div>
 
   <div id="app">
@@ -29,6 +52,42 @@
         </div>
         
         <div class="grid5 mb16" id="account-cards"></div>
+        
+        <div class="flex gap16 mb16 trading-layout" style="align-items: stretch;">
+          
+          <div style="flex: 1; min-width: 280px;">
+            <div class="sec-head"><div class="sec-title">🎯 Today's Timeline Schedule</div></div>
+            <div class="card" style="height: calc(100% - 36px); overflow-y: auto; max-height: 360px;" id="today-timeline-container"></div>
+          </div>
+          
+          <div style="flex: 1.3; min-width: 320px;">
+            <div class="sec-head">
+              <div class="sec-title" id="agenda-month-title">📅 Monthly Overview Agenda</div>
+            </div>
+            <div class="card" style="height: calc(100% - 36px); display: flex; flex-direction: column; justify-content: space-between;">
+              <div>
+                <div class="agenda-grid mb8">
+                  <div class="agenda-header-day">Mon</div>
+                  <div class="agenda-header-day">Tue</div>
+                  <div class="agenda-header-day">Wed</div>
+                  <div class="agenda-header-day">Thu</div>
+                  <div class="agenda-header-day">Fri</div>
+                  <div class="agenda-header-day">Sat</div>
+                  <div class="agenda-header-day">Sun</div>
+                </div>
+                <div class="agenda-grid" id="agenda-days-grid"></div>
+              </div>
+
+              <div class="agenda-legend">
+                <div class="legend-dot-item"><span class="dot dot-sub"></span> Subscriptions</div>
+                <div class="legend-dot-item"><span class="dot dot-rgis"></span> RGIS Missions</div>
+                <div class="legend-dot-item"><span class="dot dot-task"></span> Tasks & Meetings</div>
+                <div class="legend-dot-item"><span class="dot dot-bday"></span> Birthdays</div>
+              </div>
+            </div>
+          </div>
+
+        </div>
         
         <div class="card">
           <div class="card-title">Recent Movements</div>
@@ -299,6 +358,99 @@
       </div>
     </div>
 
+    <div id="page-tasks" class="page">
+      <div class="flex gap16 mb16 trading-layout" style="align-items:flex-start; flex-wrap:wrap">
+        
+        <div style="flex:1; min-width:280px">
+          <div class="sec-head"><div class="sec-title">Add Task or Meeting</div></div>
+          <div class="card mb16">
+            <div class="form-row">
+              <div class="form-group">
+                <div class="form-label">Type</div>
+                <select id="todo-type">
+                  <option value="Task">Task (Groceries, Homework, etc.)</option>
+                  <option value="Meeting">Meeting (Professional / Personal)</option>
+                </select>
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <div class="form-label">Title / Description</div>
+                <input type="text" id="todo-title" placeholder="e.g. Buy groceries or Team sync">
+              </div>
+            </div>
+            <div class="form-row cols2">
+              <div class="form-group">
+                <div class="form-label">Date</div>
+                <input type="date" id="todo-date">
+              </div>
+              <div class="form-group">
+                <div class="form-label">Time (Optional)</div>
+                <input type="time" id="todo-time">
+              </div>
+            </div>
+            <button class="btn btn-green w100 mt8" onclick="addTodoItem()">Save Item</button>
+          </div>
+
+          <div class="sec-head"><div class="sec-title">Add Friend's Birthday</div></div>
+          <div class="card">
+            <div class="form-row">
+              <div class="form-group">
+                <div class="form-label">Friend's Name</div>
+                <input type="text" id="bday-name" placeholder="e.g. Thomas, Sarah...">
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <div class="form-label">Birthday Date</div>
+                <input type="date" id="bday-date">
+              </div>
+            </div>
+            <button class="btn btn-blue w100 mt8" onclick="addBirthdayItem()">Save Birthday</button>
+          </div>
+        </div>
+        
+        <div style="flex:2; min-width:300px">
+          <div class="sec-head"><div class="sec-title">Active To-Do & Meetings Ledger</div></div>
+          <div class="card mb16">
+            <div class="tbl-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th style="width: 40px;">Done</th>
+                    <th>Type</th>
+                    <th>Description</th>
+                    <th>Due Date</th>
+                    <th>Time</th>
+                    <th style="width: 40px;"></th>
+                  </tr>
+                </thead>
+                <tbody id="todo-list-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="sec-head"><div class="sec-title">Friends' Birthdays Calendar</div></div>
+          <div class="card">
+            <div class="tbl-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Name</th>
+                    <th>Birth Date</th>
+                    <th>Next Birthday Status</th>
+                    <th style="width: 40px;"></th>
+                  </tr>
+                </thead>
+                <tbody id="birthday-list-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
   </div> <div class="modal-overlay" id="modal-account-edit">
     <div class="modal">
       <div class="modal-title">Edit Accounts <button class="modal-close" onclick="closeModal('modal-account-edit')">✕</button></div>
@@ -383,6 +535,7 @@
   <script src="js/life.js"></script>
   <script src="js/trading.js"></script>
   <script src="js/inventories.js"></script>
+  <script src="js/tasks.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

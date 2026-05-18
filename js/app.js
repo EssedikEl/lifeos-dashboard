@@ -44,7 +44,8 @@ function renderAll() {
   if (typeof renderOverview === 'function') renderOverview();
   if (typeof renderLife === 'function') renderLife();
   if (typeof renderTrades === 'function') renderTrades();
-  if (typeof renderInventories === 'function') renderInventories(); // Ajout RGIS
+  if (typeof renderInventories === 'function') renderInventories();
+  if (typeof renderTasks === 'function') renderTasks(); // AJOUT DU MODULE DE RENDU DES TÂCHES
 }
 
 async function bootstrapApplication() {
@@ -54,7 +55,9 @@ async function bootstrapApplication() {
   const todayIso = new Date().toISOString().slice(0, 10);
   if (document.getElementById('tx-date')) document.getElementById('tx-date').value = todayIso;
   if (document.getElementById('trade-date')) document.getElementById('trade-date').value = todayIso;
-  if (document.getElementById('inv-date')) document.getElementById('inv-date').value = todayIso; // Ajout RGIS
+  if (document.getElementById('inv-date')) document.getElementById('inv-date').value = todayIso; 
+  if (document.getElementById('todo-date')) document.getElementById('todo-date').value = todayIso; // AJOUT DATE AUJOURD'HUI
+  if (document.getElementById('bday-date')) document.getElementById('bday-date').value = todayIso; // AJOUT DATE AUJOURD'HUI
   
   if (typeof refreshPrices === 'function') {
     setTimeout(refreshPrices, 500);

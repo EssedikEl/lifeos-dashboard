@@ -36,16 +36,20 @@ function renderMovements(){
 
 function renderTxAcctPills() {
   const container = document.getElementById('tx-acct-pills');
-  if (!container) return;
+  const select = document.getElementById('tx-account');
+  if (!container || !select) return;
+  
   const accounts = state.accounts || [];
   
-  if (!document.getElementById('tx-account').value && accounts.length > 0) {
-    document.getElementById('tx-account').value = accounts[0].id;
+  // Sécurité : Si aucune valeur n'est sélectionnée dans le champ masqué, on prend le premier compte
+  if (!select.value && accounts.length > 0) {
+    select.value = accounts[0].id;
   }
-  const currentSelected = document.getElementById('tx-account').value;
+  const currentSelected = select.value;
 
+  // Rendu des boutons avec la classe "sel" alignée sur le fichier style.css
   container.innerHTML = accounts.map(a => `
-    <div class="acct-pill ${a.id === currentSelected ? 'active' : ''}" 
+    <div class="acct-pill ${String(a.id) === String(currentSelected) ? 'sel' : ''}" 
          style="--pill-color: var(${a.color || '--blue'})" 
          onclick="selectTxAccountPill('${a.id}')">
       ${a.name}
@@ -56,16 +60,23 @@ function renderTxAcctPills() {
 function selectTxAccountPill(id) {
   const select = document.getElementById('tx-account');
   if (select) {
-    select.value = id;
-    renderTxAcctPills();
+    select.value = id;      // 1. Met à jour la valeur système pour Supabase
+    renderTxAcctPills();    // 2. FORCE le rafraîchissement graphique de la surbrillance active
   }
 }
 
 function populateLifeAccountSelects() {
+  const txSel = document.getElementById('tx-account'); // LE SÉLECTEUR PRINCIPAL MANQUANT
   const subSel = document.getElementById('sub-account');
   const editSubSel = document.getElementById('edit-sub-account');
   const accounts = state.accounts || [];
   
+  // 1. Alimenter le sélecteur masqué des transactions
+  if (txSel) {
+    txSel.innerHTML = accounts.map(a => `<option value="${a.id}">${a.name}</option>`).join('');
+  }
+  
+  // 2. Alimenter les sélecteurs des abonnements
   if (subSel) {
     subSel.innerHTML = accounts.map(a => `<option value="${a.id}">${a.name}</option>`).join('');
   }
