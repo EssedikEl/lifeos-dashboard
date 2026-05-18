@@ -1,7 +1,5 @@
 // js/trading.js
 
-// 1. MOTEURS DE CALCULS MATHÉMATIQUES (Strictement identiques à LIFEOS.html)
-
 function getUnrealizedPnL() {
   if (!state || !state.trades) return 0;
   return state.trades
@@ -60,21 +58,6 @@ function calcEditTotal(){
   }
 }
 
-function calcEditFromTotal(){
-  const t = parseFloat(document.getElementById('edit-trade-total').value)||0;
-  const a = parseFloat(document.getElementById('edit-trade-amount').value)||0;
-  const f = parseFloat(document.getElementById('edit-trade-fees').value)||0;
-  const side = document.getElementById('edit-trade-side').value;
-
-  if(t && a) {
-    const adjustedTotal = side === 'BUY' ? (t - f) : (t + f);
-    document.getElementById('edit-trade-price').value = (adjustedTotal / a).toFixed(2);
-  }
-}
-
-
-// 2. INTERACTIONS ACTIONS FORMULAIRES
-
 function toggleSellField(){
   const isSell = document.getElementById('trade-side').value === 'sell';
   const row = document.getElementById('sell-link-row');
@@ -128,7 +111,6 @@ function addTrade(){
   save(); 
   renderTrades();
   
-  // Reset champs formulaire
   ['trade-pair','trade-amount','trade-price','trade-total','trade-notes'].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.value = '';
@@ -148,12 +130,9 @@ function deleteTrade(id){
 }
 
 function openTradeEdit(tradeId) {
-  // 1. Trouver le trade correspondant dans l'état global
   const trade = state.trades.find(t => t.id == tradeId);
   if (!trade) return alert("Trade introuvable");
 
-  // 2. Remplir les champs de la modal d'édition avec les données du trade
-  // (Vérifiez bien que ces IDs existent dans votre modal HTML d'édition)
   const dateInput = document.getElementById('edit-trade-date');
   const pairInput = document.getElementById('edit-trade-pair');
   const amountInput = document.getElementById('edit-trade-amount');
@@ -170,44 +149,30 @@ function openTradeEdit(tradeId) {
   if (totalInput) totalInput.value = trade.total;
   if (notesInput) notesInput.value = trade.notes || '';
 
-  // Stocker l'ID du trade en cours d'édition pour pouvoir le sauvegarder après
-  // Vous pouvez le mettre dans une variable globale ou un attribut data-id sur la modal
   document.getElementById('modal-trade-edit').dataset.currentTradeId = tradeId;
-
-  // 3. Ouvrir la modal en lui ajoutant la classe 'open'
   openModal('modal-trade-edit');
 }
 
-function updateTrade(){
-  const id = parseInt(document.getElementById('edit-trade-id').value);
-  const t = state.trades.find(x => x.id === id);
-  if(!t) return;
+function saveTradeEdit() {
+  const modal = document.getElementById('modal-trade-edit');
+  const tradeId = modal.dataset.currentTradeId;
+  if (!tradeId) return;
 
-  const date = document.getElementById('edit-trade-date').value;
-  const pair = document.getElementById('edit-trade-pair').value.trim().toUpperCase();
-  const amount = parseFloat(document.getElementById('edit-trade-amount').value);
-  const price = parseFloat(document.getElementById('edit-trade-price').value);
-  const fees = parseFloat(document.getElementById('edit-trade-fees').value)||0;
-  const total = parseFloat(document.getElementById('edit-trade-total').value);
-  const notes = document.getElementById('edit-trade-notes').value.trim();
+  const t = state.trades.find(x => x.id == tradeId);
+  if (!t) return;
 
-  if(!date || !pair || !amount || !price) return alert('Please fill missing parameters');
-
-  t.date = date;
-  t.pair = pair;
-  t.amount = amount;
-  t.price = price;
-  t.fees = fees;
-  t.total = total;
-  t.notes = notes;
+  t.date = document.getElementById('edit-trade-date').value;
+  t.pair = document.getElementById('edit-trade-pair').value.trim().toUpperCase();
+  t.amount = parseFloat(document.getElementById('edit-trade-amount').value);
+  t.price = parseFloat(document.getElementById('edit-trade-price').value);
+  t.fees = parseFloat(document.getElementById('edit-trade-fees').value) || 0;
+  t.total = parseFloat(document.getElementById('edit-trade-total').value);
+  t.notes = document.getElementById('edit-trade-notes').value.trim();
 
   save();
   renderTrades();
   closeModal('modal-trade-edit');
 }
-
-
-// 3. ENGINS DE RENDU VISUEL INTERFACES (KPIs, Donut Chart, Tableaux)
 
 function renderTradingStats() {
   const statsEl = document.getElementById('pnl-stats');
@@ -232,7 +197,6 @@ function renderTradingStats() {
       <div class="stat-val ${totalPnl >= 0 ? 'pos' : 'neg'}">${totalPnl >= 0 ? '+' : ''}$${fmt(totalPnl)}</div>
       <div class="stat-sub">${closed.length} closed trades</div>
     </div>
-    
     <div class="stat">
       <div class="stat-label">CRYPTO PORTFOLIO</div>
       <div class="stat-val neu">$${fmt(cryptoNet)}</div>
@@ -240,13 +204,11 @@ function renderTradingStats() {
         P&L: ${unrealizedPnL >= 0 ? '+' : ''}$${fmt(unrealizedPnL)}
       </div>
     </div>
-    
     <div class="stat">
       <div class="stat-label">WIN RATE</div>
       <div class="stat-val ${wins / (closed.length || 1) >= .5 ? 'pos' : 'neg'}">${closed.length ? Math.round(wins / closed.length * 100) : 0}%</div>
       <div class="stat-sub">${wins}W / ${closed.length - wins}L</div>
     </div>
-    
     <div class="stat">
       <div class="stat-label">OPEN POSITIONS</div>
       <div class="stat-val neu">${state.trades.filter(t => t.side === 'buy' && !t.soldBy).length}</div>
@@ -265,12 +227,11 @@ function renderDonutChart(allocation) {
 
   if (allocation.length === 0) {
     chart.innerHTML = `<circle cx="21" cy="21" r="15.915" fill="transparent" stroke="var(--border)" stroke-width="6"></circle>`;
-    legend.innerHTML = `<div class="text-muted">No active assets</div>`;
+    legend.innerHTML = `<div class="text-muted" style="font-size:12px">No active assets</div>`;
     return;
   }
 
   let accumulatedPercent = 0;
-
   allocation.forEach((asset, index) => {
     const color = CHART_COLORS[index % CHART_COLORS.length];
     const strokeDashArray = `${asset.percentage} ${100 - asset.percentage}`;
@@ -285,24 +246,101 @@ function renderDonutChart(allocation) {
 
     accumulatedPercent += asset.percentage;
 
+    // MODIFICATION DE LA LÉGENDE : Ajout de la valeur en dollars ($) à côté du pourcentage
     legend.innerHTML += `
-      <div class="legend-item">
-        <div class="legend-color" style="background: ${color}"></div>
-        <span><strong>${asset.pair}</strong>: $${fmt(asset.value)} (${asset.percentage.toFixed(1)}%)</span>
+      <div class="legend-item" style="font-size:11px; margin-bottom:4px;">
+        <div class="legend-color" style="background: ${color}; width:10px; height:10px; display:inline-block; margin-right:6px; border-radius:2px;"></div>
+        <span>
+          <strong>${asset.pair.split('-')[0].replace('USDC', '')}</strong>: 
+          ${asset.percentage.toFixed(1)}% 
+          <span style="color:var(--text3); font-weight:500; margin-left:4px;">($${fmt(asset.value)})</span>
+        </span>
       </div>`;
   });
+}
+
+// ================= NOUVEL ALGORITHME DE CALCUL ET COMPORTEMENT DE DCA INTELLIGENT =================
+function renderDcaAdvice(opens) {
+  const adviceContainer = document.getElementById('dca-advice-container');
+  if (!adviceContainer) return;
+
+  // Groupement des positions ouvertes par crypto pour calculer le PRU global
+  const cryptoGroups = {};
+  opens.forEach(t => {
+    if (!cryptoGroups[t.pair]) {
+      cryptoGroups[t.pair] = { totalTokens: 0, totalInvested: 0 };
+    }
+    cryptoGroups[t.pair].totalTokens += t.amount;
+    cryptoGroups[t.pair].totalInvested += t.total;
+  });
+
+  const tokens = Object.keys(cryptoGroups);
+  if (tokens.length === 0) {
+    adviceContainer.innerHTML = '<div class="text-muted" style="font-size:12px; text-align:center; padding-top:40px;">No active tokens to analyze for DCA.</div>';
+    return;
+  }
+
+  adviceContainer.innerHTML = tokens.map(pair => {
+    const group = cryptoGroups[pair];
+    const pru = group.totalInvested / group.totalTokens; // Prix de revient unitaire (PRU)
+    const currentPrice = livePrices[pair] || 0;
+    const ticker = pair.split('-')[0];
+
+    if (currentPrice === 0) {
+      return `
+        <div class="dca-item">
+          <span style="font-weight:600">${ticker}</span>
+          <span class="text-muted">Awaiting price pulse...</span>
+        </div>
+      `;
+    }
+
+    // Calcul de l'écart mathématique en pourcentage
+    const priceDeviationPct = ((currentPrice - pru) / pru) * 100;
+
+    let badgeClass = '';
+    let adviceText = '';
+
+    // Application des règles de trading DCA Dynamique
+    if (priceDeviationPct <= -15) {
+      badgeClass = 'dca-strong-buy';
+      adviceText = 'Strong Buy 🔥';
+    } else if (priceDeviationPct > -15 && priceDeviationPct <= -5) {
+      badgeClass = 'dca-weak-buy';
+      adviceText = 'Accumulate 🟡';
+    } else if (priceDeviationPct > -5 && priceDeviationPct <= 15) {
+      badgeClass = 'dca-hold';
+      adviceText = 'Neutral Hold ⚪';
+    } else {
+      badgeClass = 'dca-profit';
+      adviceText = 'Take Profit 🔴';
+    }
+
+    return `
+      <div class="dca-item">
+        <div>
+          <span style="font-weight:600; color:var(--text); font-size:14px;">${ticker}</span>
+          <div style="font-size:12px; color:var(--text2); font-family:var(--font-mono); margin-top:4px; font-weight:500;">PRU: $${fmt(pru)}</div>
+        </div>
+        <div style="text-align:right">
+          <span class="dca-badge ${badgeClass}">${adviceText}</span>
+          <div style="font-size:11px; font-family:var(--font-mono); margin-top:6px; font-weight:600; color:${priceDeviationPct >= 0 ? 'var(--green)' : 'var(--red)'}">
+            ${priceDeviationPct >= 0 ? '+' : ''}${priceDeviationPct.toFixed(1)}%
+          </div>
+        </div>
+      </div>
+    `;
+  }).join('');
 }
 
 function renderTrades(){
   if (!state || !state.trades) return;
 
-  // Déclenchement immédiat du rendu des 4 blocs de statistiques du haut
   renderTradingStats();
 
   const opens = state.trades.filter(t => t.side === 'buy' && !t.soldBy);
   const cryptoNet = getCryptoNetWorth();
 
-  // Moteur d'allocation pour le graphique circulaire
   const assetMap = {};
   opens.forEach(t => {
     const lp = livePrices[t.pair] || 0;
@@ -317,8 +355,10 @@ function renderTrades(){
   })).sort((a,b) => b.value - a.value);
 
   renderDonutChart(allocation);
+  
+  // DÉCLENCHEMENT DU MOTEUR DCA SUR LES POSITIONS OUVERTES
+  renderDcaAdvice(opens);
 
-  // Rendu du tableau des positions ouvertes
   const opEl = document.getElementById('open-positions');
   if(opEl) opEl.innerHTML = opens.map(t => {
     const lp = livePrices[t.pair] || null;
@@ -346,7 +386,6 @@ function renderTrades(){
     </tr>`;
   }).join('') || '<tr><td colspan="12" style="text-align:center;padding:20px;color:var(--text3)">No open positions</td></tr>';
 
-  // Rendu du tableau des positions archivées / clôturées
   const clEl = document.getElementById('closed-trades');
   if(clEl) {
     const closedT = state.trades.filter(t => t.side === 'sell' && t.linkedBuy);
@@ -402,53 +441,4 @@ async function refreshPrices(){
   renderAll();
   btn.innerText = "Refresh Prices Now";
   btn.disabled = false;
-}
-
-function saveTradeEdit() {
-  // 1. Récupérer l'ID du trade qui était stocké dans la modal
-  const modal = document.getElementById('modal-trade-edit');
-  const tradeId = modal.dataset.currentTradeId;
-  
-  if (!tradeId) return alert("Erreur : Aucun ID de trade trouvé.");
-
-  // 2. Trouver le trade dans vos données globales (state.trades)
-  const t = state.trades.find(x => x.id == tradeId);
-  if (!t) return alert("Trade introuvable dans la base de données.");
-
-  // 3. Récupérer les nouvelles valeurs saisies dans le formulaire
-  const date = document.getElementById('edit-trade-date').value;
-  const pair = document.getElementById('edit-trade-pair').value.trim().toUpperCase();
-  const amount = parseFloat(document.getElementById('edit-trade-amount').value);
-  const price = parseFloat(document.getElementById('edit-trade-price').value);
-  const fees = parseFloat(document.getElementById('edit-trade-fees').value) || 0;
-  const total = parseFloat(document.getElementById('edit-trade-total').value);
-  const notes = document.getElementById('edit-trade-notes').value.trim();
-
-  // Validation rapide
-  if (!date || !pair || isNaN(amount) || isNaN(price)) {
-    return alert('Veuillez remplir tous les champs obligatoires (Date, Paire, Quantité, Prix)');
-  }
-
-  // 4. Mettre à jour l'objet du trade
-  t.date = date;
-  t.pair = pair;
-  t.amount = amount;
-  t.price = price;
-  t.fees = fees;
-  t.total = total;
-  t.notes = notes;
-
-  // 5. Sauvegarder dans Supabase et mettre à jour l'affichage
-  if (typeof save === 'function') {
-    save(); // Lance la synchronisation vers Supabase configurée dans supabase.js
-  }
-  
-  if (typeof renderTrades === 'function') {
-    renderTrades(); // Recalcule les stats, le graphique et reconstruit le tableau des trades
-  } else if (typeof renderAll === 'function') {
-    renderAll();
-  }
-
-  // 6. Fermer la modal
-  closeModal('modal-trade-edit');
 }

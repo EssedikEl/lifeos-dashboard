@@ -12,8 +12,8 @@
     .agenda-day { background: var(--bg3); border: 1px solid var(--border); border-radius: 6px; aspect-ratio: 1; display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 6px 4px; font-family: var(--font-mono); font-size: 11px; position: relative; color: var(--text2); }
     .agenda-day.current-month { color: var(--text); }
     .agenda-day.today { border-color: var(--green); background: var(--green-bg); }
-    .agenda-dots { display: flex; gap: 3px; justify-content: center; width: 100%; min-height: 6px; margin-top: 2px; }
-    .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+    .agenda-dots { display: flex; gap: 4px; justify-content: center; width: 100%; min-height: 8px; margin-top: 4px; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
     .dot-sub { background-color: var(--red); }
     .dot-rgis { background-color: var(--amber); }
     .dot-task { background-color: var(--blue); }
@@ -26,6 +26,39 @@
     
     .today-item { display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; background: var(--bg3); border: 1px solid var(--border); border-radius: 6px; margin-bottom: 8px; font-size: 13px; }
     .today-empty { text-align: center; color: var(--text3); padding: 30px 0; font-size: 13px; }
+
+    /* Styles pour la zone de Conseil DCA */
+    .dca-advice-panel { 
+      flex: 1; 
+      display: flex; 
+      flex-direction: column; 
+      gap: 12px;                  /* Augmente l'espace entre les cartes (de 8px à 12px) */
+      max-height: 260px;          /* Augmente la hauteur maximale du panneau (de 180px à 260px) */
+      overflow-y: auto; 
+      padding-left: 8px; 
+    }
+    .dca-item { 
+      display: flex; 
+      justify-content: space-between; 
+      align-items: center; 
+      padding: 14px 16px;         /* Augmente l'espace interne haut/bas (de 8px à 14px) pour grandir la carte */
+      background: var(--bg2); 
+      border: 1px solid var(--border); 
+      border-radius: 6px; 
+      font-size: 13px; 
+    }
+    .dca-badge { 
+      font-size: 10px; 
+      font-weight: 600; 
+      padding: 4px 8px;           /* Donne un peu plus de volume aux badges d'avis */
+      border-radius: 4px; 
+      text-transform: uppercase; 
+      font-family: var(--font-mono); 
+    }
+    .dca-strong-buy { background: var(--green-bg); color: var(--green); border: 1px solid var(--green2); }
+    .dca-weak-buy { background: var(--amber-bg); color: var(--amber); border: 1px solid #5a3800; }
+    .dca-hold { background: var(--bg4); color: var(--text2); border: 1px solid var(--border2); }
+    .dca-profit { background: var(--red-bg); color: var(--red); border: 1px solid var(--red2); }
   </style>
 </head>
 <body>
@@ -54,7 +87,6 @@
         <div class="grid5 mb16" id="account-cards"></div>
         
         <div class="flex gap16 mb16 trading-layout" style="align-items: stretch;">
-          
           <div style="flex: 1; min-width: 280px;">
             <div class="sec-head"><div class="sec-title">🎯 Today's Timeline Schedule</div></div>
             <div class="card" style="height: calc(100% - 36px); overflow-y: auto; max-height: 360px;" id="today-timeline-container"></div>
@@ -77,7 +109,6 @@
                 </div>
                 <div class="agenda-grid" id="agenda-days-grid"></div>
               </div>
-
               <div class="agenda-legend">
                 <div class="legend-dot-item"><span class="dot dot-sub"></span> Subscriptions</div>
                 <div class="legend-dot-item"><span class="dot dot-rgis"></span> RGIS Missions</div>
@@ -86,7 +117,6 @@
               </div>
             </div>
           </div>
-
         </div>
         
         <div class="card">
@@ -226,10 +256,12 @@
           <div class="sec-head"><div class="sec-title">P&L Summary</div></div>
           <div class="grid4 mb16" id="pnl-stats"></div>
           
-          <div class="sec-head"><div class="sec-title">Portfolio Allocation</div></div>
-          <div class="chart-container">
-            <svg width="160" height="160" viewBox="0 0 42 42" id="donut-chart" style="transform: rotate(-90deg); border-radius: 50%;"></svg>
-            <div class="chart-legend" id="chart-legend"></div>
+          <div class="sec-head"><div class="sec-title">Portfolio Allocation & Smart DCA Advice</div></div>
+          <div class="chart-container" style="display: flex; gap: 20px; align-items: center;">
+            <svg width="150" height="150" viewBox="0 0 42 42" id="donut-chart" style="transform: rotate(-90deg); border-radius: 50%; flex-shrink: 0;"></svg>
+            <div class="chart-legend" id="chart-legend" style="flex: 1; min-width: 150px;"></div>
+            
+            <div class="dca-advice-panel" id="dca-advice-container"></div>
           </div>
         </div>
       </div>
@@ -292,7 +324,6 @@
             <button class="btn btn-green w100 mt8" onclick="addInventory()">Schedule Inventory</button>
           </div>
         </div>
-        
         <div style="flex:2; min-width:300px">
           <div class="sec-head"><div class="sec-title">RGIS Track Record</div></div>
           <div class="grid4 mb16" id="inv-stats"></div>
@@ -360,7 +391,6 @@
 
     <div id="page-tasks" class="page">
       <div class="flex gap16 mb16 trading-layout" style="align-items:flex-start; flex-wrap:wrap">
-        
         <div style="flex:1; min-width:280px">
           <div class="sec-head"><div class="sec-title">Add Task or Meeting</div></div>
           <div class="card mb16">
@@ -447,11 +477,12 @@
             </div>
           </div>
         </div>
-
       </div>
     </div>
 
-  </div> <div class="modal-overlay" id="modal-account-edit">
+  </div>
+
+  <div class="modal-overlay" id="modal-account-edit">
     <div class="modal">
       <div class="modal-title">Edit Accounts <button class="modal-close" onclick="closeModal('modal-account-edit')">✕</button></div>
       <div id="acct-edit-list"></div>
