@@ -1,13 +1,13 @@
 // js/overview.js
 
+let agendaViewMode = '3weeks'; 
+
 function renderOverview() {
   if (!state) return;
   
-  // 1. Rendu des cartes de solde bancaire
   renderAccountCards();
 
-  // 2. Initialisation des moteurs de calculs chronologiques de l'Overview
-  const today = new Date(); // Détectera automatiquement le 18 mai 2026
+  const today = new Date(); 
   renderTodayTimeline(today);
   renderMonthlyAgenda(today);
 }
@@ -51,16 +51,14 @@ function renderAccountCards() {
   `;
 }
 
-// ================= GESTION DU PANNEAU : TODAY'S TIMELINE CORRIGÉ =================
 function renderTodayTimeline(today) {
   const container = document.getElementById('today-timeline-container');
   if (!container) return;
 
-  const todayIso = today.toISOString().slice(0, 10); // Format YYYY-MM-DD
+  const todayIso = today.toISOString().slice(0, 10);
   const currentDayNum = today.getDate();
   let timelineHtml = [];
 
-  // 1. Scan des Missions RGIS (Couleur Ambre / Orange)
   if (state.inventories) {
     state.inventories.filter(i => i.date === todayIso && !i.done).forEach(i => {
       timelineHtml.push(`
@@ -75,11 +73,9 @@ function renderTodayTimeline(today) {
     });
   }
 
-  // 2. Scan des Tâches & Réunions (Tâches = Bleu, Réunions = Violet)
   if (state.todos) {
     state.todos.filter(t => t.date === todayIso && !t.done).forEach(t => {
       const isMeeting = t.type === 'Meeting';
-      // Si réunion : Violet/Purple. Si tâche : Bleu.
       const borderBorder = isMeeting ? 'var(--purple)' : 'var(--blue)';
       const badgeStyle = isMeeting ? 'background:#1f0030; color:#d8b4fe; border:1px solid #a78bfa' : 'background:var(--blue-bg); color:var(--blue); border:1px solid #1a4a80';
       
@@ -95,7 +91,6 @@ function renderTodayTimeline(today) {
     });
   }
 
-  // 3. Scan des Abonnements (Couleur Rouge)
   if (state.subscriptions) {
     const monthKey = today.toISOString().slice(0, 7);
     const checkedPaid = state.paidSubs?.[monthKey] || [];
@@ -113,7 +108,6 @@ function renderTodayTimeline(today) {
     });
   }
 
-  // 4. Scan des Anniversaires (Couleur Violet/Purple pour correspondre à l'Agenda)
   if (state.birthdays) {
     state.birthdays.forEach(b => {
       const bDate = new Date(b.date);
@@ -131,42 +125,51 @@ function renderTodayTimeline(today) {
     });
   }
 
-  // Injection dans le DOM
-  container.innerHTML = timelineHtml.join('') || `<div class="today-empty">☕ Nothing on schedule for today. Rest up!</div>`;
+  container.innerHTML = timelineHtml.join('') || `<div class="today-empty">☕ Nothing scheduled for today.</div>`;
 }
 
-// ================= GESTION DE L'AGENDA MENSUEL MACRO =================
+function toggleAgendaViewMode() {
+  agendaViewMode = (agendaViewMode === '3weeks') ? 'full' : '3weeks';
+  renderOverview(); 
+}
+
 function renderMonthlyAgenda(today) {
   const grid = document.getElementById('agenda-days-grid');
-  if (!grid) return;
+  const titleEl = document.getElementById('agenda-month-title');
+  const toggleBtn = document.getElementById('btn-toggle-agenda-view');
+  
+  if (!grid || !titleEl) return;
 
   grid.innerHTML = '';
-
   const year = today.getFullYear();
   const month = today.getMonth();
+  const monthNames = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
-  // Premier jour du mois et nombre total de jours
-  const firstDayIndex = new Date(year, month, 1).getDay(); 
-  const totalDays = new Date(year, month + 1, 0).getDate();
-
-  // Ajustement pour que la semaine commence un lundi (Lundi=0, ..., Dimanche=6)
-  const startOffset = firstDayIndex === 0 ? 6 : firstDayIndex - 1;
-
-  // 1. Cases vides pour le début du mois
-  for (let i = 0; i < startOffset; i++) {
-    grid.innerHTML += `<div class="agenda-day empty"></div>`;
+  // Changement dynamique du titre et de l'état du bouton de switch
+  if (agendaViewMode === '3weeks') {
+    titleEl.innerText = `📅 Agenda — Focus Week View`;
+    if (toggleBtn) toggleBtn.innerText = "🔍 Mode: Full Month";
+  } else {
+    titleEl.innerText = `📅 Agenda — ${monthNames[month]} ${year}`;
+    if (toggleBtn) toggleBtn.innerText = "🔍 Mode: 3 Weeks Focus";
   }
 
-  // 2. Boucle sur chaque jour du mois
+  const firstDayIndex = new Date(year, month, 1).getDay(); 
+  const totalDays = new Date(year, month + 1, 0).getDate();
+  const startOffset = firstDayIndex === 0 ? 6 : firstDayIndex - 1;
+
+  let allCells = [];
+
+  for (let i = 0; i < startOffset; i++) {
+    allCells.push({ empty: true });
+  }
+
   for (let day = 1; day <= totalDays; day++) {
-    const isToday = day === today.getDate() && month === today.getMonth() && year === today.getFullYear();
-    
-    // CORRECTION DU SCRIPT : Construction de la chaîne locale YYYY-MM-DD propre sans décalage UTC
     const mmStr = String(month + 1).padStart(2, '0');
     const ddStr = String(day).padStart(2, '0');
-    const currentIsoStr = `${year}-${mmStr}-${ddStr}`; // Format strict "YYYY-MM-DD" identique à tes données
+    const currentIsoStr = `${year}-${mmStr}-${ddStr}`;
+    const isToday = day === today.getDate() && month === today.getMonth() && year === today.getFullYear();
 
-    // Vérification des Abonnements (basée sur le jour numérique)
     let hasSub = false;
     if (state.subscriptions) {
       const monthKey = `${year}-${mmStr}`;
@@ -174,19 +177,9 @@ function renderMonthlyAgenda(today) {
       hasSub = state.subscriptions.some(s => s.active && s.renewalDay === day && !checkedPaid.includes(s.id));
     }
 
-    // Vérification des Missions RGIS (Correction : comparaison sur la string locale)
-    let hasRgis = false;
-    if (state.inventories) {
-      hasRgis = state.inventories.some(i => i.date === currentIsoStr);
-    }
-
-    // Vérification des Tâches & Réunions (Correction : comparaison sur la string locale)
-    let hasTask = false;
-    if (state.todos) {
-      hasTask = state.todos.some(t => t.date === currentIsoStr && !t.done);
-    }
-
-    // Vérification des Anniversaires (basée sur le jour et le mois)
+    let hasRgis = state.inventories ? state.inventories.some(i => i.date === currentIsoStr) : false;
+    let hasTask = state.todos ? state.todos.some(t => t.date === currentIsoStr && !t.done) : false;
+    
     let hasBday = false;
     if (state.birthdays) {
       hasBday = state.birthdays.some(b => {
@@ -195,20 +188,52 @@ function renderMonthlyAgenda(today) {
       });
     }
 
-    // Construction des pastilles HTML
-    let dotsHtml = '';
-    if (hasSub)  dotsHtml += `<span class="dot dot-sub" title="Subscription expected"></span>`;
-    if (hasRgis) dotsHtml += `<span class="dot dot-rgis" title="RGIS Mission scheduled"></span>`;
-    if (hasTask) dotsHtml += `<span class="dot dot-task" title="Active Task / Meeting"></span>`;
-    if (hasBday) dotsHtml += `<span class="dot dot-bday" title="Friend's Birthday"></span>`;
+    allCells.push({
+      empty: false,
+      day: day,
+      isToday: isToday,
+      iso: currentIsoStr,
+      dots: { sub: hasSub, rgis: hasRgis, task: hasTask, bday: hasBday }
+    });
+  }
 
-    grid.innerHTML += `
-      <div class="agenda-day current-month ${isToday ? 'today' : ''}">
-        <span class="day-num">${day}</span>
+  let cellsToRender = [];
+
+  if (agendaViewMode === '3weeks') {
+    const todayIndex = allCells.findIndex(c => !c.empty && c.isToday);
+    if (todayIndex !== -1) {
+      const currentWeekStart = todayIndex - (todayIndex % 7);
+      const targetStart = currentWeekStart - 7;
+      
+      for (let i = 0; i < 21; i++) {
+        const cell = allCells[targetStart + i];
+        cellsToRender.push(cell ? cell : { empty: true });
+      }
+    } else {
+      cellsToRender = allCells.slice(0, 21);
+    }
+  } else {
+    cellsToRender = allCells;
+  }
+
+  grid.innerHTML = cellsToRender.map(c => {
+    if (c.empty) {
+      return `<div class="agenda-day empty" style="opacity:0.15"></div>`;
+    }
+
+    let dotsHtml = '';
+    if (c.dots.sub)  dotsHtml += `<span class="dot dot-sub"></span>`;
+    if (c.dots.rgis) dotsHtml += `<span class="dot dot-rgis"></span>`;
+    if (c.dots.task) dotsHtml += `<span class="dot dot-task"></span>`;
+    if (c.dots.bday) dotsHtml += `<span class="dot dot-bday"></span>`;
+
+    return `
+      <div class="agenda-day current-month ${c.isToday ? 'today' : ''}">
+        <span class="day-num">${c.day}</span>
         <div class="agenda-dots">${dotsHtml}</div>
       </div>
     `;
-  }
+  }).join('');
 }
 
 function openAccountEdit() {
