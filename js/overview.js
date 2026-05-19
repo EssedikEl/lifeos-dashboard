@@ -170,21 +170,43 @@ function renderMonthlyAgenda(today) {
     const currentIsoStr = `${year}-${mmStr}-${ddStr}`;
     const isToday = day === today.getDate() && month === today.getMonth() && year === today.getFullYear();
 
-    let hasSub = false;
+    // Construction du HTML des points en respectant l'ordre et tes couleurs d'origine
+    let dotsHtml = '';
+
+    // 1. Abonnements (dot-sub)
     if (state.subscriptions) {
       const monthKey = `${year}-${mmStr}`;
       const checkedPaid = state.paidSubs?.[monthKey] || [];
-      hasSub = state.subscriptions.some(s => s.active && s.renewalDay === day && !checkedPaid.includes(s.id));
+      const todaysSubs = state.subscriptions.filter(s => s.active && Number(s.renewalDay) === day && !checkedPaid.includes(s.id));
+      todaysSubs.forEach(() => {
+        dotsHtml += `<span class="dot dot-sub"></span>`;
+      });
     }
 
-    let hasRgis = state.inventories ? state.inventories.some(i => i.date === currentIsoStr) : false;
-    let hasTask = state.todos ? state.todos.some(t => t.date === currentIsoStr && !t.done) : false;
+    // 2. Missions RGIS (dot-rgis)
+    if (state.inventories) {
+      const todaysRgis = state.inventories.filter(i => i.date === currentIsoStr);
+      todaysRgis.forEach(() => {
+        dotsHtml += `<span class="dot dot-rgis"></span>`;
+      });
+    }
+
+    // 3. Tâches / Todos (dot-task)
+    if (state.todos) {
+      const todaysTasks = state.todos.filter(t => t.date === currentIsoStr && !t.done);
+      todaysTasks.forEach(() => {
+        dotsHtml += `<span class="dot dot-task"></span>`;
+      });
+    }
     
-    let hasBday = false;
+    // 4. Anniversaires (dot-bday)
     if (state.birthdays) {
-      hasBday = state.birthdays.some(b => {
+      const todaysBirthdays = state.birthdays.filter(b => {
         const d = new Date(b.date);
         return d.getDate() === day && d.getMonth() === month;
+      });
+      todaysBirthdays.forEach(() => {
+        dotsHtml += `<span class="dot dot-bday"></span>`;
       });
     }
 
@@ -193,7 +215,7 @@ function renderMonthlyAgenda(today) {
       day: day,
       isToday: isToday,
       iso: currentIsoStr,
-      dots: { sub: hasSub, rgis: hasRgis, task: hasTask, bday: hasBday }
+      dotsHtml: dotsHtml
     });
   }
 
@@ -221,30 +243,13 @@ function renderMonthlyAgenda(today) {
       return `<div class="agenda-day empty" style="opacity:0.15"></div>`;
     }
 
-    let dotsHtml = '';
-    if (c.dots.sub)  dotsHtml += `<span class="dot dot-sub"></span>`;
-    if (c.dots.rgis) dotsHtml += `<span class="dot dot-rgis"></span>`;
-    if (c.dots.task) dotsHtml += `<span class="dot dot-task"></span>`;
-    if (c.dots.bday) dotsHtml += `<span class="dot dot-bday"></span>`;
-
     return `
       <div class="agenda-day current-month ${c.isToday ? 'today' : ''}">
         <span class="day-num">${c.day}</span>
-        <div class="agenda-dots">${dotsHtml}</div>
+        <div class="agenda-dots">${c.dotsHtml}</div>
       </div>
     `;
   }).join('');
-}
-
-function openAccountEdit() {
-  const el = document.getElementById('acct-edit-list');
-  if (!el) return;
-  el.innerHTML = (state.accounts || []).map(a => `
-    <div class="flex items-center gap8 mb8">
-      <input type="text" value="${a.name}" style="flex:1" onchange="renameAcct('${a.id}',this.value)">
-      <div class="stat-val mono" style="font-size:14px;min-width:90px;text-align:right;color:var(${a.color || '--blue'})">${fmt(a.balance)} €</div>
-    </div>
-  `).join('');
 }
 
 function renameAcct(id, val) { 

@@ -1,5 +1,11 @@
 // js/app.js
 
+function getLocalDateString(date = new Date()) {
+  const offset = date.getTimezoneOffset();
+  const localDate = new Date(date.getTime() - (offset * 60 * 1000));
+  return localDate.toISOString().slice(0, 10);
+}
+
 function fmt(n) {
   return (Math.round((n || 0) * 100) / 100).toLocaleString('fr-FR', {
     minimumFractionDigits: 2,
@@ -20,7 +26,6 @@ function showPage(pageId) {
   const targetTab = document.querySelector(`.nav-tab[onclick*="${pageId}"]`);
   if (targetTab) targetTab.classList.add('active');
 
-  // Forcer le rafraîchissement des modules lors du changement d'onglet
   if (typeof renderAll === 'function') {
     renderAll();
   }
@@ -45,23 +50,42 @@ function renderAll() {
   if (typeof renderLife === 'function') renderLife();
   if (typeof renderTrades === 'function') renderTrades();
   if (typeof renderInventories === 'function') renderInventories();
-  if (typeof renderTasks === 'function') renderTasks(); // AJOUT DU MODULE DE RENDU DES TÂCHES
+  if (typeof renderTasks === 'function') renderTasks();
 }
 
 async function bootstrapApplication() {
   console.log("🚀 Initialisation de LifeOS...");
   await load(); 
   
-  const todayIso = new Date().toISOString().slice(0, 10);
+  const todayIso = getLocalDateString();
+  
   if (document.getElementById('tx-date')) document.getElementById('tx-date').value = todayIso;
   if (document.getElementById('trade-date')) document.getElementById('trade-date').value = todayIso;
   if (document.getElementById('inv-date')) document.getElementById('inv-date').value = todayIso; 
-  if (document.getElementById('todo-date')) document.getElementById('todo-date').value = todayIso; // AJOUT DATE AUJOURD'HUI
-  if (document.getElementById('bday-date')) document.getElementById('bday-date').value = todayIso; // AJOUT DATE AUJOURD'HUI
+  if (document.getElementById('todo-date')) document.getElementById('todo-date').value = todayIso; 
+  if (document.getElementById('bday-date')) document.getElementById('bday-date').value = todayIso; 
   
   if (typeof refreshPrices === 'function') {
     setTimeout(refreshPrices, 500);
   }
+
+  let currentDayCheck = new Date().getDate();
+  setInterval(() => {
+    const checkDay = new Date().getDate();
+    if (checkDay !== currentDayCheck) {
+      console.log("📆 Changement de jour détecté ! Actualisation complète...");
+      currentDayCheck = checkDay;
+      
+      const newTodayIso = getLocalDateString();
+      if (document.getElementById('tx-date')) document.getElementById('tx-date').value = newTodayIso;
+      if (document.getElementById('trade-date')) document.getElementById('trade-date').value = newTodayIso;
+      if (document.getElementById('inv-date')) document.getElementById('inv-date').value = newTodayIso; 
+      if (document.getElementById('todo-date')) document.getElementById('todo-date').value = newTodayIso; 
+      if (document.getElementById('bday-date')) document.getElementById('bday-date').value = newTodayIso; 
+
+      if (typeof renderAll === 'function') renderAll(); 
+    }
+  }, 60000);
 }
 
 bootstrapApplication();

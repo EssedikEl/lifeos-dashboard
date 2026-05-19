@@ -60,8 +60,8 @@ function renderTxAcctPills() {
 function selectTxAccountPill(id) {
   const select = document.getElementById('tx-account');
   if (select) {
-    select.value = id;      // 1. Met à jour la valeur système pour Supabase
-    renderTxAcctPills();    // 2. FORCE le rafraîchissement graphique de la surbrillance active
+    select.value = id;
+    renderTxAcctPills();
   }
 }
 
@@ -310,7 +310,7 @@ function renderSubs() {
 function addSubscription() {
   const name = document.getElementById('sub-name').value.trim();
   const amount = parseFloat(document.getElementById('sub-amount').value);
-  const rDay = parseInt(document.getElementById('sub-renewal-day').value) || null;
+  const rDay = parseInt(document.getElementById('sub-renewal-day').value) || 1; // Forcer l'entier ici
   const acct = document.getElementById('sub-account').value;
 
   if (!name || isNaN(amount) || !acct) return alert('Please fill in Name, Amount and Account');
@@ -396,6 +396,21 @@ function paySub(id){
 
   if (typeof save === 'function') save();
   renderAll();
+}
+
+function unpaySub(id) {
+  // 1. Récupérer le mois actuel au format YYYY-MM
+  const monthKey = new Date().toISOString().slice(0, 7);
+  
+  if (state.paidSubs && state.paidSubs[monthKey]) {
+    // 2. Filtrer la liste pour retirer cet abonnement du mois en cours
+    state.paidSubs[monthKey] = state.paidSubs[monthKey].filter(subId => subId != id);
+    
+    // 3. Sauvegarder et rafraîchir l'interface
+    if (typeof save === 'function') save();
+    renderAll();
+    console.log(`🔓 L'abonnement ${id} est repassé en impayé pour ce mois.`);
+  }
 }
 
 function toggleSubActive(id) {
