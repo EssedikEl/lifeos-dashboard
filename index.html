@@ -50,6 +50,10 @@
     <div class="nav-tab" onclick="showPage('trading')">Trading</div>
     <div class="nav-tab" onclick="showPage('inventories')">RGIS Inventories</div>
     <div class="nav-tab" onclick="showPage('tasks')">Tasks & Events</div>
+    <div style="margin-left: auto; display: flex; gap: 8px;">
+    <button class="btn btn-sm" onclick="exportToJSON()">📥 Export</button>
+    <button class="btn btn-sm" onclick="importFromJSON()">📤 Import</button>
+  </div>
   </div>
 
   <div id="app">
@@ -234,11 +238,18 @@
               <div class="form-group"><div class="form-label">Total (USDC)</div><input type="number" id="trade-total" placeholder="0.00" step="any" oninput="calcTotal()"></div>
             </div>
             <div class="form-row">
+              <div class="form-group">
+                <div class="form-label">Trading Fees (USD)</div>
+                <input type="number" id="trade-fees" placeholder="0.00" step="0.01" value="0">
+              </div>
+            </div>
+            <div class="form-row">
               <div class="form-group"><div class="form-label">Notes (optional)</div><input type="text" id="trade-notes" placeholder="Strategy, target..."></div>
             </div>
             <button class="btn btn-green w100" onclick="addTrade()">Add Trade</button>
           </div>
         </div>
+        
         
         <div style="flex:2;min-width:300px">
           <div class="sec-head"><div class="sec-title">P&L Summary</div></div>
@@ -250,6 +261,20 @@
             <div class="chart-legend" id="chart-legend" style="flex: 1; min-width: 150px;"></div>
             <div class="dca-advice-panel" id="dca-advice-container"></div>
           </div>
+        </div>
+      </div>
+      <div class="card mb16">
+        <div class="sec-head">
+          <div class="sec-title">📈 Évolution du Portfolio</div>
+          <div class="flex gap4" id="portfolio-view-filters">
+            <button class="btn btn-sm active" onclick="changePortfolioPeriod('day')">Jour</button>
+            <button class="btn btn-sm" onclick="changePortfolioPeriod('month')">Mois</button>
+            <button class="btn btn-sm" onclick="changePortfolioPeriod('year')">Année</button>
+          </div>
+        </div>
+
+        <div style="position: relative; height: 260px; width: 100%;">
+          <canvas id="portfolioChart"></canvas>
         </div>
       </div>
 
@@ -548,12 +573,16 @@
     </div>
   </div>
 
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  
   <script src="js/supabase.js"></script>
+  <script src="js/app.js"></script>
   <script src="js/overview.js"></script>
   <script src="js/life.js"></script>
   <script src="js/trading.js"></script>
   <script src="js/inventories.js"></script>
   <script src="js/tasks.js"></script>
-  <script src="js/app.js"></script>
+
+  <script src="js/portfolio_chart.js"></script>
 </body>
 </html>

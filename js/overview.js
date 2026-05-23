@@ -92,7 +92,7 @@ function renderTodayTimeline(today) {
   }
 
   if (state.subscriptions) {
-    const monthKey = today.toISOString().slice(0, 7);
+    const monthKey = getCurrentMonthKey();
     const checkedPaid = state.paidSubs?.[monthKey] || [];
     
     state.subscriptions.filter(s => s.active && s.renewalDay === currentDayNum && !checkedPaid.includes(s.id)).forEach(s => {
@@ -255,4 +255,32 @@ function renderMonthlyAgenda(today) {
 function renameAcct(id, val) { 
   const a = state.accounts.find(x => x.id === id); 
   if (a) { a.name = val.trim(); save(); renderAll(); } 
+}
+
+
+function openAccountEdit() {
+  const container = document.getElementById('acct-edit-list');
+  if (!container || !state.accounts) return;
+
+  container.innerHTML = state.accounts.map(a => `
+    <div class="form-row cols2" style="margin-bottom: 12px; align-items: flex-end;">
+      <div class="form-group">
+        <div class="form-label">Nom du compte</div>
+        <input type="text" value="${a.name}" onchange="renameAcct('${a.id}', this.value)">
+      </div>
+      <div class="form-group">
+        <div class="form-label">Solde initial (€)</div>
+        <input type="number" step="0.01" value="${a.balance}" onchange="updateAcctBalance('${a.id}', this.value)">
+      </div>
+    </div>
+  `).join('');
+}
+
+function updateAcctBalance(id, val) {
+  const a = state.accounts.find(x => x.id === id);
+  if (a) { 
+    a.balance = parseFloat(val) || 0; 
+    if (typeof save === 'function') save(); 
+    renderAll(); 
+  }
 }

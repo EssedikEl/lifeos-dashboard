@@ -91,13 +91,13 @@ function addTrade(){
   const pair = document.getElementById('trade-pair').value.trim().toUpperCase();
   const amount = parseFloat(document.getElementById('trade-amount').value);
   const price = parseFloat(document.getElementById('trade-price').value);
-  const fees = parseFloat(document.getElementById('trade-fees').value)||0;
+  const fees = parseFloat(document.getElementById('trade-fees').value) || 0;
   const total = parseFloat(document.getElementById('trade-total').value);
   const notes = document.getElementById('trade-notes').value.trim();
   
   if(!date || !pair || !amount || !price) return alert('Please fill date, pair, amount, and price');
-  
-  const trade = { id: state.tradeCounter++, side, date, pair, amount, price, fees, total, notes };
+
+  const trade = {id:state.tradeCounter++,side,date,pair,amount,price,total,fees,notes};
   
   if(side === 'sell'){
     const linkId = parseInt(document.getElementById('trade-link-buy').value);
@@ -111,10 +111,8 @@ function addTrade(){
   save(); 
   renderTrades();
   
-  ['trade-pair','trade-amount','trade-price','trade-total','trade-notes'].forEach(id => {
-    const el = document.getElementById(id);
-    if (el) el.value = '';
-  });
+  ['trade-pair','trade-amount','trade-price','trade-total','trade-fees','trade-notes'].forEach(id=>document.getElementById(id).value='');
+
   const feesEl = document.getElementById('trade-fees');
   if (feesEl) feesEl.value = '0';
 }
@@ -392,7 +390,7 @@ function renderTrades(){
     clEl.innerHTML = closedT.map(sell => {
       const buy = state.trades.find(b => b.id === sell.linkedBuy);
       if(!buy) return '';
-      const pnl = sell.total - buy.total;
+      const pnl = (sell.total - (sell.fees || 0)) - (buy.total + (buy.fees || 0));
       const roi = (pnl / buy.total * 100);
       const totalFees = (buy.fees || 0) + (sell.fees || 0);
       return `<tr>
@@ -429,16 +427,31 @@ async function fetchPrice(pair) {
   } catch (e) { return null; }
 }
 
-async function refreshPrices(){
-  const btn = document.getElementById('refresh-btn');
-  if(!btn) return;
-  btn.innerText = "Refreshing...";
-  btn.disabled = true;
-  
+async function refreshPrices() {
   const pairs = [...new Set(state.trades.filter(t => t.side === 'buy' && !t.soldBy).map(t => t.pair))];
-  for(const p of pairs){ const pr = await fetchPrice(p); if(pr) livePrices[p]=pr; }
   
-  renderAll();
-  btn.innerText = "Refresh Prices Now";
-  btn.disabled = false;
+  if (pairs.length === 0) {
+    console.log("No open positions to refresh.");
+    return;
+  }
+
+  console.log(`🔄 Fetching prices for ${pairs.length} pairs in parallel...`);
+  
+  await Promise.all(pairs.map(async (pair) => {
+    try {
+      const price = await fetchPrice(pair);
+      if (price) livePrices[pair] = price;
+    } catch (e) {
+      console.error(`Failed to fetch price for ${pair}:`, e);
+    }
+  }));
+
+  if (typeof renderTrades === 'function') renderTrades();
+  if (typeof renderOverview === 'function') renderOverview();
+
+  if (typeof initPortfolioChart === 'function') initPortfolioChart();
+  
+  if (typeof showToast === 'function') {
+    showToast(`✅ Prices refreshed for ${pairs.length} pairs`, "success");
+  }
 }

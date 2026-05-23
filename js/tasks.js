@@ -59,7 +59,7 @@ function renderTodoList() {
           ${item.type}
         </span>
       </td>
-      <td style="color:var(--text); font-weight:500;">${item.title}</td>
+      <td style="color:var(--text); font-weight:500;">${escapeHtml(item.title)}</td>
       <td style="font-family:var(--font-mono);">${item.date}</td>
       <td style="font-family:var(--font-mono);">${item.time}</td>
       <td>
@@ -133,7 +133,7 @@ function renderBirthdayList() {
 
     return `
       <tr>
-        <td style="color:var(--text); font-weight:500;">${b.name}</td>
+        <td style="color:var(--text); font-weight:500;">${escapeHtml(b.name)}</td>
         <td style="font-family:var(--font-mono);">${b.date}</td>
         <td>${statusBadge}</td>
         <td>

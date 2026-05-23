@@ -13,31 +13,30 @@ const supabaseHeaders = {
 };
 
 async function load() {
+  if (typeof showSpinner === 'function') showSpinner();
   console.log("Fetching app state from Supabase Cloud...");
   try {
-    const response = await fetch(`${SUPABASE_URL}/rest/v1/app_state?id=eq.${USER_INSTANCE_ID}`, {
+    const response = await fetch(`${SUPABASE_URL}/rest/v1/app_state?id=eq.${encodeURIComponent(USER_INSTANCE_ID)}`, {
       method: "GET",
       headers: supabaseHeaders
     });
 
-    if (!response.ok) throw new Error("Erreur réseau Supabase");
+    if (!response.ok) throw new Error("Network error from Supabase");
     const result = await response.json();
 
-    // CAS 1 : Les données existent déjà sur le Cloud
     if (result && result.length > 0) {
       state = result[0].data;
-      console.log("State loaded successfully from Cloud database.");
-    } 
-    // CAS 2 : Le Cloud est vide, on migre les données locales du navigateur !
-    else {
+      console.log("✅ State loaded from Cloud database.");
+      if (typeof showToast === 'function') showToast("Data synced from cloud", "success");
+    } else {
       console.log("No remote state found. Checking for local browser data migration...");
       const localRaw = localStorage.getItem(KEY);
       
       if (localRaw) {
         state = JSON.parse(localRaw);
-        console.log("Found local data! Migrating trades and accounts to Supabase Cloud...");
-        // On force immédiatement une sauvegarde pour envoyer vos données locales sur Supabase
-        await save(); 
+        console.log("Found local data! Migrating to Supabase Cloud...");
+        await save();
+        if (typeof showToast === 'function') showToast("Local data migrated to cloud", "success");
       } else {
         console.log("No local data found either. Initializing clean schema...");
         initEmptyState();
@@ -45,30 +44,33 @@ async function load() {
       }
     }
   } catch (e) {
-    console.error("Impossible de joindre le Cloud. Repli sur le localStorage local :", e);
-    try { state = JSON.parse(localStorage.getItem(KEY)); } catch(err){}
+    console.error("❌ Cannot reach Cloud. Falling back to localStorage:", e);
+    if (typeof showToast === 'function') showToast("⚠️ Offline mode - using local data", "warning");
+    try { 
+      state = JSON.parse(localStorage.getItem(KEY)); 
+    } catch(err) {
+      console.error("localStorage also failed:", err);
+    }
   }
 
-  // Vérifications indispensables de sécurité pour l'état
   if (!state) initEmptyState();
   if (!state.trades) state.trades = [];
   if (!state.tradeCounter) state.tradeCounter = (state.trades.length || 0) + 1;
   state.trades.forEach(t => { if (t.fees === undefined) t.fees = 0; });
+  if (typeof hideSpinner === 'function') hideSpinner();
   
   renderAll();
 }
 
 async function save() {
-  // Sauvegarde locale instantanée (sécurité en cas de coupure réseau)
   localStorage.setItem(KEY, JSON.stringify(state));
 
   try {
-    // Requête POST avec un paramètre d'en-tête d'inflexion (Resolution Resolution via ON CONFLICT)
-    await fetch(`${SUPABASE_URL}/rest/v1/app_state`, {
+    const response = await fetch(`${SUPABASE_URL}/rest/v1/app_state`, {
       method: "POST",
       headers: {
         ...supabaseHeaders,
-        "Prefer": "resolution=merge-duplicates" // Équivalent d'un UPSERT (Insert or Update sur contrainte PK)
+        "Prefer": "resolution=merge-duplicates"
       },
       body: JSON.stringify({
         id: USER_INSTANCE_ID,
@@ -76,9 +78,17 @@ async function save() {
         updated_at: new Date().toISOString()
       })
     });
-    console.log("State synchronized securely to Supabase Cloud PostgreSQL.");
+
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+    }
+    
+    console.log("✅ State synchronized to Supabase Cloud.");
   } catch (e) {
-    console.error("Erreur de synchronisation Cloud en tâche de fond :", e);
+    console.error("❌ Cloud sync failed:", e);
+    if (typeof showToast === 'function') {
+      showToast("⚠️ Cloud sync failed. Data saved locally only.", "warning");
+    }
   }
 }
 

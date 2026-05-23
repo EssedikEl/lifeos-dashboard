@@ -13,6 +13,42 @@ function fmt(n) {
   });
 }
 
+function escapeHtml(str) {
+  if (!str) return '';
+  const div = document.createElement('div');
+  div.textContent = str;
+  return div.innerHTML;
+}
+
+function getCurrentMonthKey() {
+  return new Date().toISOString().slice(0, 7);
+}
+
+function showToast(message, type = 'info') {
+  const toast = document.createElement('div');
+  toast.className = `toast toast-${type}`;
+  toast.textContent = message;
+  document.body.appendChild(toast);
+  setTimeout(() => {
+    toast.style.animation = 'slideIn 0.3s ease reverse';
+    setTimeout(() => toast.remove(), 300);
+  }, 3500);
+}
+
+function showSpinner() {
+  if (document.getElementById('loading-spinner')) return;
+  const overlay = document.createElement('div');
+  overlay.id = 'loading-spinner';
+  overlay.className = 'spinner-overlay';
+  overlay.innerHTML = '<div class="spinner"></div>';
+  document.body.appendChild(overlay);
+}
+
+function hideSpinner() {
+  const spinner = document.getElementById('loading-spinner');
+  if (spinner) spinner.remove();
+}
+
 function showPage(pageId) {
   document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
   document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
@@ -44,13 +80,17 @@ function closeModal(id) {
   if (modal) modal.classList.remove('open');
 }
 
+let renderTimeout;
 function renderAll() {
-  console.log("🔄 Rafraîchissement global de l'interface...");
-  if (typeof renderOverview === 'function') renderOverview();
-  if (typeof renderLife === 'function') renderLife();
-  if (typeof renderTrades === 'function') renderTrades();
-  if (typeof renderInventories === 'function') renderInventories();
-  if (typeof renderTasks === 'function') renderTasks();
+  clearTimeout(renderTimeout);
+  renderTimeout = setTimeout(() => {
+    console.log("🔄 Rafraîchissement global de l'interface...");
+    if (typeof renderOverview === 'function') renderOverview();
+    if (typeof renderLife === 'function') renderLife();
+    if (typeof renderTrades === 'function') renderTrades();
+    if (typeof renderInventories === 'function') renderInventories();
+    if (typeof renderTasks === 'function') renderTasks();
+  }, 50);
 }
 
 async function bootstrapApplication() {
@@ -89,3 +129,48 @@ async function bootstrapApplication() {
 }
 
 bootstrapApplication();
+
+function exportToJSON() {
+  const timestamp = new Date().toISOString().slice(0, 10);
+  const blob = new Blob([JSON.stringify(state, null, 2)], {type: 'application/json'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `lifeos-backup-${timestamp}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+  if (typeof showToast === 'function') {
+    showToast("✅ Data exported successfully", "success");
+  }
+}
+
+function importFromJSON() {
+  const input = document.createElement('input');
+  input.type = 'file';
+  input.accept = 'application/json';
+  input.onchange = (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    
+    const reader = new FileReader();
+    reader.onload = async (event) => {
+      try {
+        const imported = JSON.parse(event.target.result);
+        if (confirm('This will replace all current data. Continue?')) {
+          state = imported;
+          await save();
+          renderAll();
+          if (typeof showToast === 'function') {
+            showToast("✅ Data imported successfully", "success");
+          }
+        }
+      } catch (e) {
+        if (typeof showToast === 'function') {
+          showToast("❌ Invalid backup file", "error");
+        }
+      }
+    };
+    reader.readAsText(file);
+  };
+  input.click();
+}

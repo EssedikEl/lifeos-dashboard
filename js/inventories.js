@@ -83,7 +83,7 @@ function renderOpenInventories() {
         <td><span class="badge badge-blue">#INV-${i.id}</span></td>
         <td>${i.date}</td>
         <td style="font-family:var(--font-mono); font-weight:500;">${timeDisplay}</td>
-        <td style="color:var(--text); font-weight:500">${i.store}</td>
+        <td style="color:var(--text); font-weight:500">${escapeHtml(i.store)}</td>
         <td><span class="badge ${i.place === 'Direct' ? 'badge-green' : 'badge-amber'}">${i.place}</span></td>
         <td>
           <button class="btn btn-sm btn-icon btn-red" onclick="deleteInventory(${i.id})">✕</button>
@@ -139,7 +139,7 @@ function renderClosedInventories() {
     <tr>
       <td><span class="badge badge-green">#INV-${i.id}</span></td>
       <td>${i.date}</td>
-      <td style="font-weight:500">${i.store}</td>
+      <td style="font-weight:500">${escapeHtml(i.store)}</td>
       <td>${i.hours > 0 ? i.hours + ' h' : '—'}</td>
       <td class="${i.pph >= 100 ? 'text-green' : 'text-amber'}">${i.pph > 0 ? i.pph + ' %' : '—'}</td>
       <td>${i.accuracy > 0 ? i.accuracy + ' %' : '—'}</td>
