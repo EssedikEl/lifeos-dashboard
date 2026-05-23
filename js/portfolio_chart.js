@@ -56,6 +56,7 @@ function renderChart(data) {
 
   if (portfolioChartInstance) portfolioChartInstance.destroy();
 
+  // C'est ici que se trouve le fameux "new Chart" !
   portfolioChartInstance = new Chart(ctx, {
     type: 'line',
     data: {
@@ -86,11 +87,30 @@ function renderChart(data) {
       responsive: true,
       maintainAspectRatio: false,
       plugins: { 
-        legend: { display: true, labels: { color: 'var(--text2)' } } 
+        legend: { 
+          display: true, 
+          labels: { 
+            color: '#ffffff', // Texte de légende en blanc pur
+            font: { family: 'var(--font-mono)' }
+          } 
+        } 
       },
       scales: {
-        x: { ticks: { color: 'var(--text3)' } },
-        y: { ticks: { color: 'var(--text3)', callback: value => '$' + value.toLocaleString() } }
+        x: { 
+          grid: { color: 'rgba(255, 255, 255, 0.05)' }, // Lignes verticales très légères
+          ticks: { 
+            color: '#e0e0e0', // Dates en gris clair
+            font: { family: 'var(--font-mono)', size: 11 } 
+          } 
+        },
+        y: { 
+          grid: { color: 'rgba(255, 255, 255, 0.05)' }, // Lignes horizontales très légères
+          ticks: { 
+            color: '#e0e0e0', // Prix en gris clair
+            font: { family: 'var(--font-mono)', size: 11 },
+            callback: value => '$' + value.toLocaleString() 
+          } 
+        }
       }
     }
   });
