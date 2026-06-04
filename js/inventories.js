@@ -9,7 +9,6 @@ function renderInventories() {
 
   renderOpenInventories();
   renderClosedInventories();
-  renderInventoryStats();
   updateStoreAutocomplete();
 }
 
@@ -26,10 +25,11 @@ function addInventory() {
     id: state.invCounter++,
     store,
     date,
-    time, // Stocké proprement pour tes futurs scripts de rappels/notifications
+    time, 
     place,
     done: false,
     hours: 0,
+    driveHours: 0,
     pph: 0,
     accuracy: 0,
     paid: false
@@ -131,8 +131,11 @@ function renderClosedInventories() {
     closed = closed.filter(i => i.date <= endDate);
   }
 
-  // 4. Tri par date décroissante (les plus récents en premier)
+  // 4. Tri par date décroissante
   closed.sort((a, b) => b.date.localeCompare(a.date));
+
+  // ➔ NOUVEAUTÉ : On envoie la liste filtrée aux cartes de KPIs en haut
+  renderInventoryStats(closed);
 
   // 5. Génération du HTML
   el.innerHTML = closed.map(i => `
@@ -141,6 +144,7 @@ function renderClosedInventories() {
       <td>${i.date}</td>
       <td style="font-weight:500">${escapeHtml(i.store)}</td>
       <td>${i.hours > 0 ? i.hours + ' h' : '—'}</td>
+      <td>${i.driveHours > 0 ? i.driveHours + ' h' : '—'}</td>
       <td class="${i.pph >= 100 ? 'text-green' : 'text-amber'}">${i.pph > 0 ? i.pph + ' %' : '—'}</td>
       <td>${i.accuracy > 0 ? i.accuracy + ' %' : '—'}</td>
       <td><span class="badge ${i.place === 'Direct' ? 'badge-green' : 'badge-amber'}">${i.place}</span></td>
@@ -156,7 +160,7 @@ function renderClosedInventories() {
         </div>
       </td>
     </tr>
-  `).join('') || '<tr><td colspan="9" style="text-align:center; padding:20px; color:var(--text3)">No matching archives found</td></tr>';
+  `).join('') || '<tr><td colspan="10" style="text-align:center; padding:20px; color:var(--text3)">No matching archives found</td></tr>';
 }
 
 // Fonction Bonus : Réinitialiser rapidement les filtres de date
@@ -174,6 +178,7 @@ function openInventoryEdit(id) {
 
   document.getElementById('edit-inv-id').value = inv.id;
   document.getElementById('edit-inv-hours').value = inv.hours || '';
+  document.getElementById('edit-inv-drive-hours').value = inv.driveHours || '';
   document.getElementById('edit-inv-pph').value = inv.pph || '';
   document.getElementById('edit-inv-accuracy').value = inv.accuracy || '';
 
@@ -187,6 +192,7 @@ function saveInventoryEdit() {
   
   if (inv) {
     inv.hours = parseFloat(document.getElementById('edit-inv-hours').value) || 0;
+    inv.driveHours = parseFloat(document.getElementById('edit-inv-drive-hours').value) || 0;
     inv.pph = parseInt(document.getElementById('edit-inv-pph').value) || 0;
     inv.accuracy = parseFloat(document.getElementById('edit-inv-accuracy').value) || 0;
 
@@ -215,14 +221,16 @@ function deleteInventory(id) {
 }
 
 // 9. CALCULS ET RENDU DES KPIS DE RENDEMENT (RGIS Track Record)
-function renderInventoryStats() {
+function renderInventoryStats(filteredClosed) {
   const el = document.getElementById('inv-stats');
   if (!el) return;
 
-  const closed = state.inventories ? state.inventories.filter(i => i.done) : [];
-  const totalMissions = closed.length;
+  // Si on reçoit une liste filtrée, on l'utilise. Sinon (fallback), on prend tout le closed.
+  const closed = filteredClosed || (state.inventories ? state.inventories.filter(i => i.done) : []);
   
+  const totalMissions = closed.length;
   const totalHours = closed.reduce((sum, i) => sum + (i.hours || 0), 0);
+  const totalDrive = closed.reduce((sum, i) => sum + (i.driveHours || 0), 0);
   
   const pphTrades = closed.filter(i => i.pph > 0);
   const avgPph = pphTrades.length ? Math.round(pphTrades.reduce((sum, i) => sum + i.pph, 0) / pphTrades.length) : 0;
@@ -238,7 +246,7 @@ function renderInventoryStats() {
     <div class="stat" style="border-left:3px solid var(--blue)">
       <div class="stat-label">TOTAL HOURS WORKED</div>
       <div class="stat-val neu">${totalHours.toFixed(1)} h</div>
-      <div class="stat-sub">Accumulated runtime</div>
+      <div class="stat-sub">+ ${totalDrive.toFixed(1)} h de conduite</div>
     </div>
     <div class="stat" style="border-left:3px solid var(--purple)">
       <div class="stat-label">AVERAGE PPH SCORE</div>

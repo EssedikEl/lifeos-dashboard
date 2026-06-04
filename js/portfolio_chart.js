@@ -56,7 +56,6 @@ function renderChart(data) {
 
   if (portfolioChartInstance) portfolioChartInstance.destroy();
 
-  // C'est ici que se trouve le fameux "new Chart" !
   portfolioChartInstance = new Chart(ctx, {
     type: 'line',
     data: {
@@ -65,7 +64,7 @@ function renderChart(data) {
         {
           label: 'Daily High ($)',
           data: data.highs,
-          borderColor: '#4d9fff', // Bleu
+          borderColor: '#4d9fff',
           backgroundColor: 'transparent',
           borderWidth: 2,
           pointRadius: data.labels.length > 31 ? 0 : 3,
@@ -74,8 +73,8 @@ function renderChart(data) {
         {
           label: 'Daily Low ($)',
           data: data.lows,
-          borderColor: '#ff4d4d', // Rouge
-          backgroundColor: 'rgba(255, 77, 77, 0.05)', // Remplissage très léger sous le bas
+          borderColor: '#ff4d4d',
+          backgroundColor: 'rgba(255, 77, 77, 0.05)',
           borderWidth: 2,
           pointRadius: data.labels.length > 31 ? 0 : 3,
           tension: 0.15,
@@ -90,23 +89,23 @@ function renderChart(data) {
         legend: { 
           display: true, 
           labels: { 
-            color: '#ffffff', // Texte de légende en blanc pur
+            color: '#ffffff',
             font: { family: 'var(--font-mono)' }
           } 
         } 
       },
       scales: {
         x: { 
-          grid: { color: 'rgba(255, 255, 255, 0.05)' }, // Lignes verticales très légères
+          grid: { color: 'rgba(255, 255, 255, 0.05)' },
           ticks: { 
-            color: '#e0e0e0', // Dates en gris clair
+            color: '#e0e0e0',
             font: { family: 'var(--font-mono)', size: 11 } 
           } 
         },
         y: { 
-          grid: { color: 'rgba(255, 255, 255, 0.05)' }, // Lignes horizontales très légères
+          grid: { color: 'rgba(255, 255, 255, 0.05)' },
           ticks: { 
-            color: '#e0e0e0', // Prix en gris clair
+            color: '#e0e0e0',
             font: { family: 'var(--font-mono)', size: 11 },
             callback: value => '$' + value.toLocaleString() 
           } 
