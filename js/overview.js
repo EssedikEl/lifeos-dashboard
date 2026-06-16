@@ -55,7 +55,7 @@ function renderTodayTimeline(today) {
   const container = document.getElementById('today-timeline-container');
   if (!container) return;
 
-  const todayIso = today.toISOString().slice(0, 10);
+  const todayIso = getLocalDateString(today);
   const currentDayNum = today.getDate();
   let timelineHtml = [];
 
