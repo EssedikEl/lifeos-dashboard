@@ -275,9 +275,23 @@
       </div>
 
       <div class="card mb16">
-        <div class="sec-head">
-            <div class="sec-title">Open Positions (BUY)</div>
-            <button class="btn btn-sm" onclick="refreshPrices()" id="refresh-btn">Refresh Prices Now</button>
+        <div class="sec-head" style="flex-wrap: wrap; gap: 12px;">
+          <div class="sec-title">Open Positions (BUY)</div>
+          <div class="flex gap8" style="flex-wrap: wrap; align-items: center;">
+            <select id="filter-trade-pair" style="width:auto; font-size:12px;" onchange="renderTrades()">
+              <option value="all">All Pairs</option>
+            </select>
+            
+            <div class="flex items-center gap4" style="font-size: 11px; color: var(--text2);">
+              <span>From:</span>
+              <input type="date" id="filter-trade-start" style="width:auto; font-size:11px; padding: 4px 8px;" onchange="renderTrades()">
+              <span>To:</span>
+              <input type="date" id="filter-trade-end" style="width:auto; font-size:11px; padding: 4px 8px;" onchange="renderTrades()">
+              <button class="btn btn-sm" style="padding: 4px 8px; font-size: 11px;" onclick="clearTradeFilters()">Clear</button>
+            </div>
+            
+            <button class="btn btn-sm btn-blue" onclick="refreshPrices()" id="refresh-btn">Refresh Prices</button>
+          </div>
         </div>
         <div class="tbl-wrap">
           <table>

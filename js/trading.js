@@ -266,10 +266,11 @@ function renderDcaAdvice(opens) {
   const cryptoGroups = {};
   opens.forEach(t => {
     if (!cryptoGroups[t.pair]) {
-      cryptoGroups[t.pair] = { totalTokens: 0, totalInvested: 0 };
+      cryptoGroups[t.pair] = { totalTokens: 0, totalInvested: 0, pureCost: 0 };
     }
     cryptoGroups[t.pair].totalTokens += t.amount;
     cryptoGroups[t.pair].totalInvested += t.total;
+    cryptoGroups[t.pair].pureCost += (t.price * t.amount); // ✅ pure cost, no fees
   });
 
   const tokens = Object.keys(cryptoGroups);
@@ -280,7 +281,7 @@ function renderDcaAdvice(opens) {
 
   adviceContainer.innerHTML = tokens.map(pair => {
     const group = cryptoGroups[pair];
-    const pru = group.totalInvested / group.totalTokens; // Prix de revient unitaire (PRU)
+    const pru = group.pureCost / group.totalTokens; // ✅ correct weighted average
     const currentPrice = livePrices[pair] || 0;
     const ticker = pair.split('-')[0];
 
@@ -331,16 +332,17 @@ function renderDcaAdvice(opens) {
   }).join('');
 }
 
-function renderTrades(){
+function renderTrades() {
   if (!state || !state.trades) return;
 
   renderTradingStats();
 
-  const opens = state.trades.filter(t => t.side === 'buy' && !t.soldBy);
+  // On garde la liste globale pour le graphique Donut et les conseils DCA (qui ne doivent pas être filtrés)
+  const allOpens = state.trades.filter(t => t.side === 'buy' && !t.soldBy);
   const cryptoNet = getCryptoNetWorth();
 
   const assetMap = {};
-  opens.forEach(t => {
+  allOpens.forEach(t => {
     const lp = livePrices[t.pair] || 0;
     const value = t.amount * lp;
     assetMap[t.pair] = (assetMap[t.pair] || 0) + value;
@@ -353,37 +355,113 @@ function renderTrades(){
   })).sort((a,b) => b.value - a.value);
 
   renderDonutChart(allocation);
-  
-  // DÉCLENCHEMENT DU MOTEUR DCA SUR LES POSITIONS OUVERTES
-  renderDcaAdvice(opens);
+  renderDcaAdvice(allOpens);
 
+  // ==========================================
+  // SECTION FILTRES POUR LE TABLEAU (NOUVEAU)
+  // ==========================================
+  const pairFilterEl = document.getElementById('filter-trade-pair');
+  if (pairFilterEl) {
+    const uniquePairs = [...new Set(allOpens.map(t => t.pair))].sort();
+    const currentVal = pairFilterEl.value;
+    // On met à jour la liste déroulante dynamiquement
+    pairFilterEl.innerHTML = '<option value="all">All Pairs</option>' + 
+      uniquePairs.map(p => `<option value="${p}">${p}</option>`).join('');
+    pairFilterEl.value = uniquePairs.includes(currentVal) ? currentVal : 'all';
+  }
+
+  const pairFilter = pairFilterEl ? pairFilterEl.value : 'all';
+  const startF = document.getElementById('filter-trade-start')?.value;
+  const endF = document.getElementById('filter-trade-end')?.value;
+
+  let filteredOpens = [...allOpens];
+  if (pairFilter !== 'all') filteredOpens = filteredOpens.filter(t => t.pair === pairFilter);
+  if (startF) filteredOpens = filteredOpens.filter(t => t.date >= startF);
+  if (endF) filteredOpens = filteredOpens.filter(t => t.date <= endF);
+
+  // ==========================================
+  // RENDU DU TABLEAU OPEN POSITIONS
+  // ==========================================
   const opEl = document.getElementById('open-positions');
-  if(opEl) opEl.innerHTML = opens.map(t => {
-    const lp = livePrices[t.pair] || null;
-    const curVal = lp ? lp * t.amount : null;
-    const pnl = curVal != null ? curVal - t.total : null;
-    const pnlPct = pnl != null ? (pnl / t.total * 100) : null;
-    return `<tr>
-      <td><span class="badge badge-green">#${t.id}</span></td>
-      <td>${t.date}</td>
-      <td style="color:var(--text);font-weight:500">${t.pair}</td>
-      <td>${t.amount}</td>
-      <td>$${fmt(t.price)}</td>
-      <td>$${fmt(t.fees)}</td>
-      <td style="color:var(--red)">$${fmt(t.total)}</td>
-      <td>${lp ? `$${fmt(lp)}` : '—'}</td>
-      <td>${curVal != null ? `$${fmt(curVal)}` : '—'}</td>
-      <td style="color:${pnl >= 0 ? 'var(--green)' : 'var(--red)'}">${pnl != null ? (pnl >= 0 ? '+' : '') + `$${fmt(pnl)}` : '—'}</td>
-      <td style="color:${pnlPct >= 0 ? 'var(--green)' : 'var(--red)'}">${pnlPct != null ? (pnlPct >= 0 ? '+' : '') + pnlPct.toFixed(2) + '%' : '—'}</td>
-      <td>
-        <div class="flex gap4">
-          <button class="btn btn-sm btn-icon btn-amber" onclick="openTradeEdit(${t.id})">✎</button>
-          <button class="btn btn-sm btn-icon btn-red" onclick="deleteTrade(${t.id})">✕</button>
-        </div>
-      </td>
-    </tr>`;
-  }).join('') || '<tr><td colspan="12" style="text-align:center;padding:20px;color:var(--text3)">No open positions</td></tr>';
+  if (opEl) {
+    let html = filteredOpens.map(t => {
+      const lp = livePrices[t.pair] || null;
+      const curVal = lp ? lp * t.amount : null;
+      const pnl = curVal != null ? curVal - t.total : null;
+      const pnlPct = pnl != null ? (pnl / t.total * 100) : null;
+      return `<tr>
+        <td><span class="badge badge-green">#${t.id}</span></td>
+        <td>${t.date}</td>
+        <td style="color:var(--text);font-weight:500">${t.pair}</td>
+        <td>${t.amount}</td>
+        <td>$${fmt(t.price)}</td>
+        <td>$${fmt(t.fees)}</td>
+        <td style="color:var(--red)">$${fmt(t.total)}</td>
+        <td>${lp ? `$${fmt(lp)}` : '—'}</td>
+        <td>${curVal != null ? `$${fmt(curVal)}` : '—'}</td>
+        <td style="color:${pnl >= 0 ? 'var(--green)' : 'var(--red)'}">${pnl != null ? (pnl >= 0 ? '+' : '') + `$${fmt(pnl)}` : '—'}</td>
+        <td style="color:${pnlPct >= 0 ? 'var(--green)' : 'var(--red)'}">${pnlPct != null ? (pnlPct >= 0 ? '+' : '') + pnlPct.toFixed(2) + '%' : '—'}</td>
+        <td>
+          <div class="flex gap4">
+            <button class="btn btn-sm btn-icon btn-amber" onclick="openTradeEdit(${t.id})">✎</button>
+            <button class="btn btn-sm btn-icon btn-red" onclick="deleteTrade(${t.id})">✕</button>
+          </div>
+        </td>
+      </tr>`;
+    }).join('');
 
+    // VÉRIFIER SI LES FILTRES SONT ACTIFS POUR AFFICHER LES LIGNES DE TOTAL
+    const isFiltered = pairFilter !== 'all' || startF || endF;
+
+    if (isFiltered && filteredOpens.length > 0) {
+      const groups = {};
+      
+      // 1. Agréger les données par crypto (Pair)
+      filteredOpens.forEach(t => {
+        if (!groups[t.pair]) groups[t.pair] = { amount: 0, fees: 0, total: 0, pureCost: 0, curVal: 0, pnl: 0 };
+        groups[t.pair].amount += t.amount;
+        groups[t.pair].fees += (t.fees || 0);
+        groups[t.pair].total += t.total;
+        groups[t.pair].pureCost += (t.price * t.amount); // ✅ price × amount, no fees
+        
+        const lp = livePrices[t.pair] || 0;
+        if (lp) {
+          const cv = t.amount * lp;
+          groups[t.pair].curVal += cv;
+          groups[t.pair].pnl += (cv - t.total);
+        }
+      });
+
+      // 2. Générer une ligne de résumé par crypto identifiée
+      Object.keys(groups).forEach(pair => {
+        const g = groups[pair];
+        const pru = g.pureCost / g.amount; // ✅ pure weighted average, fees excluded
+        const pnlPct = g.total > 0 ? (g.pnl / g.total * 100) : 0;
+        
+        html += `
+          <tr style="background: var(--bg2); border-top: 2px solid var(--border); box-shadow: 0 -4px 10px rgba(0,0,0,0.1);">
+            <td colspan="2" style="text-align:right; font-weight:600; color:var(--text2); font-size:11px; text-transform:uppercase;">Summary for</td>
+            <td style="color:var(--text); font-weight:700;">${pair}</td>
+            <td style="font-weight:600;">${g.amount.toFixed(6)}</td>
+            <td style="color:var(--amber); font-weight:600; font-family:var(--font-mono); background:rgba(255,184,0,0.1); border-radius:4px;">PRU: $${fmt(pru)}</td>
+            <td style="font-weight:600;">$${fmt(g.fees)}</td>
+            <td style="color:var(--red); font-weight:600;">$${fmt(g.total)}</td>
+            <td>—</td>
+            <td style="font-weight:600;">${g.curVal > 0 ? '$'+fmt(g.curVal) : '—'}</td>
+            <td style="color:${g.pnl >= 0 ? 'var(--green)' : 'var(--red)'}; font-weight:700;">${g.pnl >= 0 ? '+' : ''}$${fmt(g.pnl)}</td>
+            <td style="color:${pnlPct >= 0 ? 'var(--green)' : 'var(--red)'}; font-weight:700;">${pnlPct >= 0 ? '+' : ''}${pnlPct.toFixed(2)}%</td>
+            <td></td>
+          </tr>
+        `;
+      });
+    }
+
+    opEl.innerHTML = html || '<tr><td colspan="12" style="text-align:center;padding:20px;color:var(--text3)">No open positions match the filters.</td></tr>';
+  }
+
+  // ==========================================
+  // RENDU DU TABLEAU CLOSED TRADES (Inchangé)
+  // ==========================================
   const clEl = document.getElementById('closed-trades');
   if(clEl) {
     const closedT = state.trades.filter(t => t.side === 'sell' && t.linkedBuy);
@@ -454,4 +532,11 @@ async function refreshPrices() {
   if (typeof showToast === 'function') {
     showToast(`✅ Prices refreshed for ${pairs.length} pairs`, "success");
   }
+}
+
+function clearTradeFilters() {
+  if (document.getElementById('filter-trade-pair')) document.getElementById('filter-trade-pair').value = 'all';
+  if (document.getElementById('filter-trade-start')) document.getElementById('filter-trade-start').value = '';
+  if (document.getElementById('filter-trade-end')) document.getElementById('filter-trade-end').value = '';
+  renderTrades();
 }
