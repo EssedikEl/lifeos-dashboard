@@ -15,6 +15,19 @@ const supabaseHeaders = {
 async function load() {
   if (typeof showSpinner === 'function') showSpinner();
   console.log("Fetching app state from Supabase Cloud...");
+  
+  let cloudState = null;
+  let localState = null;
+
+  // 1. Lire d'abord ce qu'on a en mémoire locale sur l'appareil
+  try {
+    const localRaw = localStorage.getItem(KEY);
+    if (localRaw) localState = JSON.parse(localRaw);
+  } catch(e) { 
+    console.error("Erreur de lecture locale", e); 
+  }
+
+  // 2. Interroger le Cloud Supabase
   try {
     const response = await fetch(`${SUPABASE_URL}/rest/v1/app_state?id=eq.${encodeURIComponent(USER_INSTANCE_ID)}`, {
       method: "GET",
@@ -25,44 +38,60 @@ async function load() {
     const result = await response.json();
 
     if (result && result.length > 0) {
-      state = result[0].data;
-      console.log("✅ State loaded from Cloud database.");
-      if (typeof showToast === 'function') showToast("Data synced from cloud", "success");
-    } else {
-      console.log("No remote state found. Checking for local browser data migration...");
-      const localRaw = localStorage.getItem(KEY);
-      
-      if (localRaw) {
-        state = JSON.parse(localRaw);
-        console.log("Found local data! Migrating to Supabase Cloud...");
-        await save();
-        if (typeof showToast === 'function') showToast("Local data migrated to cloud", "success");
-      } else {
-        console.log("No local data found either. Initializing clean schema...");
-        initEmptyState();
-        return;
-      }
+      cloudState = result[0].data;
     }
   } catch (e) {
     console.error("❌ Cannot reach Cloud. Falling back to localStorage:", e);
-    if (typeof showToast === 'function') showToast("⚠️ Offline mode - using local data", "warning");
-    try { 
-      state = JSON.parse(localStorage.getItem(KEY)); 
-    } catch(err) {
-      console.error("localStorage also failed:", err);
+    if (localState) {
+      state = localState;
+      if (typeof showToast === 'function') showToast("⚠️ Mode hors-ligne - Données locales utilisées", "warning");
     }
   }
 
+  // 3. ARBITRAGE : Qui a la version la plus récente ? (Téléphone vs Cloud)
+  if (cloudState && localState) {
+    // On compare les timestamps (s'ils n'existent pas, on met 0)
+    const cloudTime = cloudState.lastUpdated || 0;
+    const localTime = localState.lastUpdated || 0;
+
+    if (localTime > cloudTime) {
+      console.log("⚠️ Les données locales sont PLUS RÉCENTES que le Cloud ! Restauration de la désynchronisation...");
+      state = localState;
+      // On force la sauvegarde vers le cloud en arrière-plan pour réparer la base de données
+      save(); 
+      if (typeof showToast === 'function') showToast("Synchronisation des données non-sauvegardées terminée", "success");
+    } else {
+      console.log("✅ Le Cloud est à jour.");
+      state = cloudState;
+      // On s'assure que le local est aligné avec le cloud
+      localStorage.setItem(KEY, JSON.stringify(state));
+    }
+  } else if (cloudState) {
+    state = cloudState;
+    localStorage.setItem(KEY, JSON.stringify(state));
+  } else if (localState) {
+    state = localState;
+    save(); // Si le cloud est vide, on pousse le local vers le cloud
+  }
+
+  // 4. Initialisation des schémas de sécurité
   if (!state) initEmptyState();
   if (!state.trades) state.trades = [];
   if (!state.tradeCounter) state.tradeCounter = (state.trades.length || 0) + 1;
   state.trades.forEach(t => { if (t.fees === undefined) t.fees = 0; });
+  if (!state.inventories) state.inventories = [];
+  if (!state.invCounter) state.invCounter = 1;
+
   if (typeof hideSpinner === 'function') hideSpinner();
   
   renderAll();
 }
 
 async function save() {
+  // NOUVEAUTÉ : On marque l'heure exacte de la modification en millisecondes DANS l'état
+  state.lastUpdated = Date.now();
+
+  // On sauvegarde TOUJOURS en local d'abord (Sécurité maximale sur mobile)
   localStorage.setItem(KEY, JSON.stringify(state));
 
   try {
@@ -87,13 +116,14 @@ async function save() {
   } catch (e) {
     console.error("❌ Cloud sync failed:", e);
     if (typeof showToast === 'function') {
-      showToast("⚠️ Cloud sync failed. Data saved locally only.", "warning");
+      showToast("⚠️ Échec réseau. Données sauvegardées sur l'appareil uniquement.", "warning");
     }
   }
 }
 
 function initEmptyState() {
   state = {
+    lastUpdated: Date.now(), // Initialisation du marqueur de temps
     accounts: [
       {id: 'a1', name: 'Bank 1', balance: 0, color: '--green'},
       {id: 'a2', name: 'Bank 2', balance: 0, color: '--blue'},
@@ -106,8 +136,8 @@ function initEmptyState() {
     paidSubs: {}, 
     trades: [], 
     tradeCounter: 1,
-    inventories: [],  // Initialisation du tableau de missions
-    invCounter: 1     // Initialisation du compteur automatique d'ID
+    inventories: [],  
+    invCounter: 1     
   };
   save();
   renderAll();

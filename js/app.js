@@ -174,3 +174,21 @@ function importFromJSON() {
   };
   input.click();
 }
+
+function toggleSysMenu(event) {
+  // Empêche le clic de se propager et de fermer le menu immédiatement
+  event.stopPropagation(); 
+  const menu = document.getElementById('sys-menu');
+  if (menu) {
+    menu.classList.toggle('show');
+  }
+}
+
+// Fermeture du menu si on clique n'importe où ailleurs sur la page
+document.addEventListener('click', function(event) {
+  const menu = document.getElementById('sys-menu');
+  if (menu && menu.classList.contains('show')) {
+    // Si on clique en dehors du menu, on le cache
+    menu.classList.remove('show');
+  }
+});
