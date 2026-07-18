@@ -93,9 +93,81 @@ function renderAll() {
   }, 50);
 }
 
+const FILTER_IDS = [
+  'filter-month', 'filter-type',
+  'filter-trade-pair', 'filter-trade-start', 'filter-trade-end',
+  'filter-inv-paid', 'filter-inv-start', 'filter-inv-end'
+];
+
+function getSavedFilters() {
+  try {
+    return JSON.parse(localStorage.getItem('lifeos_filters') || '{}');
+  } catch (e) {
+    return {};
+  }
+}
+
+function saveFilterValue(id, value) {
+  const filters = getSavedFilters();
+  filters[id] = value;
+  localStorage.setItem('lifeos_filters', JSON.stringify(filters));
+}
+
+function initFilterPersistence() {
+  const savedFilters = getSavedFilters();
+  
+  // Appliquer les valeurs sauvegardées aux éléments statiques immédiatement
+  FILTER_IDS.forEach(id => {
+    const el = document.getElementById(id);
+    if (el && savedFilters[id] !== undefined) {
+      // On ignore temporairement les sélecteurs dynamiques qui s'alimentent via JS
+      if (id === 'filter-month' || id === 'filter-trade-pair') return;
+      el.value = savedFilters[id];
+    }
+  });
+
+  // Écouter dynamiquement les changements pour les sauvegarder instantanément
+  FILTER_IDS.forEach(id => {
+    const el = document.getElementById(id);
+    if (el) {
+      el.addEventListener('change', () => saveFilterValue(id, el.value));
+      el.addEventListener('input', () => saveFilterValue(id, el.value));
+    }
+  });
+}
+
+// Intercepteur pour charger la persistance sur les filtres de trading dynamiques (paires)
+setTimeout(() => {
+  if (typeof window.renderTrades === 'function') {
+    const originalRenderTrades = window.renderTrades;
+    window.renderTrades = function(...args) {
+      const el = document.getElementById('filter-trade-pair');
+      const saved = getSavedFilters()['filter-trade-pair'];
+      
+      if (el && saved && el.value === 'all') {
+        const optionExists = Array.from(el.options).some(opt => opt.value === saved);
+        if (optionExists) el.value = saved;
+      }
+      
+      originalRenderTrades(...args);
+      
+      if (el && saved && el.value !== saved) {
+        const optionExists = Array.from(el.options).some(opt => opt.value === saved);
+        if (optionExists) {
+          el.value = saved;
+          originalRenderTrades(...args); // Ré-affichage avec le filtre appliqué
+        }
+      }
+    };
+  }
+}, 300);
+
 async function bootstrapApplication() {
   console.log("🚀 Initialisation de LifeOS...");
   await load(); 
+  
+  // INITIALISATION DES FILTRES DE LA PAGE APRES LE CHARGEMENT DES DONNEES
+  initFilterPersistence();
   
   const todayIso = getLocalDateString();
   
@@ -106,8 +178,41 @@ async function bootstrapApplication() {
   if (document.getElementById('bday-date')) document.getElementById('bday-date').value = todayIso; 
   
   if (typeof refreshPrices === 'function') {
-    setTimeout(refreshPrices, 500);
-  }
+      // 1. Premier rafraîchissement au lancement
+      setTimeout(refreshPrices, 500);
+      
+      let timeLeft = 60;
+      const timerElement = document.getElementById('refresh-timer');
+      const refreshButton = document.getElementById('refresh-btn');
+
+      // Fonction pour mettre à jour l'affichage du texte
+      function updateTimerDisplay() {
+        if (timerElement) {
+          timerElement.textContent = `00:00:${timeLeft}`;
+        }
+      }
+
+      // 2. Boucle de 1 seconde pour le compte à rebours visuel
+      setInterval(() => {
+        timeLeft--;
+        
+        if (timeLeft <= 0) {
+          timeLeft = 60; // Réinitialisation du compteur
+          console.log("🔄 Auto-refresh des prix en cours...");
+          refreshPrices();
+        }
+        
+        updateTimerDisplay();
+      }, 1000);
+
+      // 3. Si l'utilisateur clique manuellement, on remet le compteur à 60 secondes
+      if (refreshButton) {
+        refreshButton.addEventListener('click', () => {
+          timeLeft = 60;
+          updateTimerDisplay();
+        });
+      }
+    }
 
   let currentDayCheck = new Date().getDate();
   setInterval(() => {
@@ -192,3 +297,18 @@ document.addEventListener('click', function(event) {
     menu.classList.remove('show');
   }
 });
+
+function clearTradeFilters() {
+  if (document.getElementById('filter-trade-pair')) document.getElementById('filter-trade-pair').value = 'all';
+  if (document.getElementById('filter-trade-start')) document.getElementById('filter-trade-start').value = '';
+  if (document.getElementById('filter-trade-end')) document.getElementById('filter-trade-end').value = '';
+
+  // Synchronisation avec le stockage local
+  const filters = getSavedFilters();
+  filters['filter-trade-pair'] = 'all';
+  filters['filter-trade-start'] = '';
+  filters['filter-trade-end'] = '';
+  localStorage.setItem('lifeos_filters', JSON.stringify(filters));
+
+  if (typeof renderTrades === 'function') renderTrades();
+}

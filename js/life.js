@@ -219,9 +219,30 @@ function populateMonthFilter() {
   const select = document.getElementById('filter-month');
   if (!select) return;
   const months = [...new Set(state.transactions.map(t => t.date.slice(0,7)))].sort().reverse();
-  const current = select.value;
+  
+  // Récupérer le filtre persistant si aucune sélection à chaud n'est active
+  const savedFilters = getSavedFilters();
+  const current = select.value && select.value !== 'all' ? select.value : (savedFilters['filter-month'] || 'all');
+  
   select.innerHTML = '<option value="all">All time</option>' + months.map(m => `<option value="${m}">${m}</option>`).join('');
   select.value = current || 'all';
+}
+
+function clearLifeFilters() {
+  const filterMonth = document.getElementById('filter-month');
+  const filterType = document.getElementById('filter-type');
+  
+  if (filterMonth) filterMonth.value = 'all';
+  if (filterType) filterType.value = 'all';
+  
+  // Nettoyage dans le stockage persistant
+  const filters = getSavedFilters();
+  filters['filter-month'] = 'all';
+  filters['filter-type'] = 'all';
+  localStorage.setItem('lifeos_filters', JSON.stringify(filters));
+  
+  // Rafraîchir l'affichage du tableau
+  renderTransactions();
 }
 
 // ================= GESTION DU SYSTÈME DES ABONNEMENTS AVEC NOTIFICATIONS ET STYLO ✎ =================

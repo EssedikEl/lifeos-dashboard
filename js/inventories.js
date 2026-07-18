@@ -164,10 +164,19 @@ function renderClosedInventories() {
 }
 
 // Fonction Bonus : Réinitialiser rapidement les filtres de date
+// REMPLACEZ LA FONCTION EXISTANTE PAR CELLE-CI :
 function clearInventoryFilters() {
   if (document.getElementById('filter-inv-start')) document.getElementById('filter-inv-start').value = '';
   if (document.getElementById('filter-inv-end')) document.getElementById('filter-inv-end').value = '';
   if (document.getElementById('filter-inv-paid')) document.getElementById('filter-inv-paid').value = 'all';
+  
+  // Synchronisation avec le stockage local
+  const filters = getSavedFilters();
+  filters['filter-inv-start'] = '';
+  filters['filter-inv-end'] = '';
+  filters['filter-inv-paid'] = 'all';
+  localStorage.setItem('lifeos_filters', JSON.stringify(filters));
+
   renderClosedInventories();
 }
 
