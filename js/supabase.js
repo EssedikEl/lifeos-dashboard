@@ -12,6 +12,19 @@ const supabaseHeaders = {
   "Prefer": "return=minimal"
 };
 
+// ==== NEW: gateway config ====
+// This token must match exactly what you set with:
+//   supabase secrets set APP_TOKEN=your-token
+// Yes, it lives in client JS just like SUPABASE_KEY above — see the earlier
+// discussion on what this does/doesn't protect against. Real fix later = Auth.
+const APP_TOKEN = "123sigma123ayzter2014HAJAR74621280si123g123ma12374HA6212JA80R";
+const GATEWAY_URL = `${SUPABASE_URL}/functions/v1/app-state-gateway`;
+const gatewayHeaders = {
+  "x-app-token": APP_TOKEN,
+  "Content-Type": "application/json"
+};
+// ==============================
+
 async function load() {
   if (typeof showSpinner === 'function') showSpinner();
   console.log("Fetching app state from Supabase Cloud...");
@@ -27,14 +40,14 @@ async function load() {
     console.error("Erreur de lecture locale", e); 
   }
 
-  // 2. Interroger le Cloud Supabase
+  // 2. Interroger le Cloud Supabase (désormais via le Gateway sécurisé)
   try {
-    const response = await fetch(`${SUPABASE_URL}/rest/v1/app_state?id=eq.${encodeURIComponent(USER_INSTANCE_ID)}`, {
+    const response = await fetch(GATEWAY_URL, {
       method: "GET",
-      headers: supabaseHeaders
+      headers: gatewayHeaders
     });
 
-    if (!response.ok) throw new Error("Network error from Supabase");
+    if (!response.ok) throw new Error(`Gateway error: HTTP ${response.status}`);
     const result = await response.json();
 
     if (result && result.length > 0) {
@@ -95,24 +108,17 @@ async function save() {
   localStorage.setItem(KEY, JSON.stringify(state));
 
   try {
-    const response = await fetch(`${SUPABASE_URL}/rest/v1/app_state`, {
+    const response = await fetch(GATEWAY_URL, {
       method: "POST",
-      headers: {
-        ...supabaseHeaders,
-        "Prefer": "resolution=merge-duplicates"
-      },
-      body: JSON.stringify({
-        id: USER_INSTANCE_ID,
-        data: state,
-        updated_at: new Date().toISOString()
-      })
+      headers: gatewayHeaders,
+      body: JSON.stringify({ data: state })
     });
 
     if (!response.ok) {
       throw new Error(`HTTP ${response.status}: ${response.statusText}`);
     }
     
-    console.log("✅ State synchronized to Supabase Cloud.");
+    console.log("✅ State synchronized to Supabase Cloud (via gateway).");
   } catch (e) {
     console.error("❌ Cloud sync failed:", e);
     if (typeof showToast === 'function') {
