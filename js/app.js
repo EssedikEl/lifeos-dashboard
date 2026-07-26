@@ -233,7 +233,7 @@ async function bootstrapApplication() {
   }, 60000);
 }
 
-bootstrapApplication();
+//bootstrapApplication();
 
 function exportToJSON() {
   const timestamp = new Date().toISOString().slice(0, 10);
