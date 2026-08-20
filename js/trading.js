@@ -54,7 +54,7 @@ function calcEditTotal(){
 
   if(p && a) {
     const subtotal = p * a;
-    document.getElementById('edit-trade-total').value = (side === 'BUY' ? (subtotal + f) : (subtotal - f)).toFixed(2);
+    document.getElementById('edit-trade-total').value = (side.toUpperCase() === 'BUY' ? (subtotal + f) : (subtotal - f)).toFixed(2);
   }
 }
 
@@ -585,11 +585,4 @@ async function refreshPrices() {
   if (typeof showToast === 'function') {
     showToast(`✅ Prices refreshed for ${pairs.length} pairs`, "success");
   }
-}
-
-function clearTradeFilters() {
-  if (document.getElementById('filter-trade-pair')) document.getElementById('filter-trade-pair').value = 'all';
-  if (document.getElementById('filter-trade-start')) document.getElementById('filter-trade-start').value = '';
-  if (document.getElementById('filter-trade-end')) document.getElementById('filter-trade-end').value = '';
-  renderTrades();
 }

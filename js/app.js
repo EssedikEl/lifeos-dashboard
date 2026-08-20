@@ -50,17 +50,28 @@ function hideSpinner() {
 }
 
 function showPage(pageId) {
-  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
-  document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
-  
+  // Hide all pages & update tab active states
+  document.querySelectorAll('.page').forEach(page => page.style.display = 'none');
+  document.querySelectorAll('.nav-tab').forEach(tab => tab.classList.remove('active'));
+
+  // The Overview tab's underlying section kept its original id "main",
+  // not "overview" — this mapping is required or getElementById returns
+  // null and nothing gets shown (the blank-page bug).
   let actualId = pageId;
   if (pageId === 'overview') actualId = 'main';
-  
-  const targetPage = document.getElementById(`page-${actualId}`);
-  if (targetPage) targetPage.classList.add('active');
-  
+
+  const selectedPage = document.getElementById(`page-${actualId}`);
+  if (selectedPage) {
+    selectedPage.style.display = 'block';
+  }
+
   const targetTab = document.querySelector(`.nav-tab[onclick*="${pageId}"]`);
   if (targetTab) targetTab.classList.add('active');
+
+  // Trigger Acurast fetch function when switching to 'acurast'
+  if (pageId === 'acurast') {
+    loadAcurastData(); // Replace with your fetch/render function name
+  }
 
   if (typeof renderAll === 'function') {
     renderAll();
@@ -165,6 +176,11 @@ setTimeout(() => {
 async function bootstrapApplication() {
   console.log("🚀 Initialisation de LifeOS...");
   await load(); 
+
+  // ⬇️ CHARGEMENT DES DONNÉES ACURAST
+  if (typeof fetchAcurastNodes === 'function') {
+    await loadAcurastData();
+  }
   
   // INITIALISATION DES FILTRES DE LA PAGE APRES LE CHARGEMENT DES DONNEES
   initFilterPersistence();
@@ -229,11 +245,14 @@ async function bootstrapApplication() {
       if (document.getElementById('bday-date')) document.getElementById('bday-date').value = newTodayIso; 
 
       if (typeof renderAll === 'function') renderAll(); 
+      
+      // Refresh Acurast nodes on new day rollover as well
+      if (typeof fetchAcurastNodes === 'function') fetchAcurastNodes();
     }
   }, 60000);
 }
 
-//bootstrapApplication();
+document.addEventListener('DOMContentLoaded', bootstrapApplication);
 
 function exportToJSON() {
   const timestamp = new Date().toISOString().slice(0, 10);
@@ -312,3 +331,4 @@ function clearTradeFilters() {
 
   if (typeof renderTrades === 'function') renderTrades();
 }
+

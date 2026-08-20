@@ -103,6 +103,7 @@
     <div class="nav-tab" onclick="showPage('trading')">Trading</div>
     <div class="nav-tab" onclick="showPage('inventories')">RGIS Inventories</div>
     <div class="nav-tab" onclick="showPage('tasks')">Tasks & Events</div>
+    <div class="nav-tab" onclick="showPage('acurast')">Acurast Farm</div>
     
     <div class="dropdown-container">
       <button class="btn btn-sm" style="background: var(--bg3); border: 1px solid var(--border);" onclick="toggleSysMenu(event)">
@@ -293,7 +294,7 @@
 
             <div class="form-row cols2">
               <div class="form-group"><div class="form-label">Pair (e.g. BTC-USDC)</div><input type="text" id="trade-pair" placeholder="BTC-USDC" style="text-transform:uppercase"></div>
-              <div class="form-group"><div class="form-label">Amount (crypto)</div><input type="number" id="trade-amount" placeholder="0.001" step="any" oninput="calcTotal()"></div>
+              <div class="form-group"><div class="form-label">Amount (crypto)</div><input type="number" id="trade-amount" placeholder="0.001" step="any" oninput="calcFromTotal()"></div>
             </div>
             <div class="form-row cols3">
               <div class="form-group"><div class="form-label">Price (USDC)</div><input type="number" id="trade-price" placeholder="0.00" step="any" oninput="calcTotal()"></div>
@@ -565,6 +566,68 @@
         </div>
       </div>
     </div>
+
+    <div id="page-acurast" class="page">
+      <!-- Stat Cards Row -->
+      <div class="grid4 mb24">
+        <div class="stat">
+          <div class="stat-label">Active Farm Nodes</div>
+          <div class="stat-val pos" id="acu-active-nodes">0 / 0</div>
+          <div class="stat-sub">Online / Total</div>
+        </div>
+
+        <div class="stat">
+          <div class="stat-label">Avg Capacity Score</div>
+          <div class="stat-val neu" id="acu-avg-score">0</div>
+          <div class="stat-sub">Across active nodes</div>
+        </div>
+
+        <div class="stat">
+          <div class="stat-label">Earnings Today</div>
+          <div class="stat-val pos" id="acu-earned-today">0.00 $ACU</div>
+          <div class="stat-sub" id="acu-earned-month">Month: 0.00 $ACU</div>
+        </div>
+
+        <div class="stat">
+          <div class="stat-label">Total $ACU Earned</div>
+          <div class="stat-val pos" id="acu-total-earned">0.00 $ACU</div>
+          <div class="stat-sub">All-time balance</div>
+        </div>
+      </div>
+
+      <!-- Fleet Table Card -->
+      <div class="card">
+        <div class="sec-head">
+          <div class="sec-title">📱 Node Fleet & Telemetry Performance</div>
+          <button class="btn btn-green btn-sm" onclick="syncAcurastData()">
+            Sync On-Chain Data
+          </button>
+        </div>
+
+        <div class="tbl-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Device Specs</th>
+                <th>Type</th>
+                <th>Status / Temp</th>
+                <th>Capacity Score</th>
+                <th>Deployments</th>
+                <th>$ACU (Today / Total)</th>
+                <th>Address / ID</th>
+              </tr>
+            </thead>
+            <tbody id="acu-fleet-table">
+              <tr>
+                <td colspan="7" class="text-muted" style="text-align: center; padding: 20px;">
+                  Loading node data...
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
     
 
   </div>
@@ -724,6 +787,7 @@
   <script src="js/trading.js"></script>
   <script src="js/inventories.js"></script>
   <script src="js/tasks.js"></script>
+  <script src="js/acurast.js"></script>
   <script src="js/notion_sync.js"></script>
 
   <script src="js/portfolio_chart.js"></script>
