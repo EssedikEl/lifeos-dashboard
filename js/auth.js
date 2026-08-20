@@ -1,17 +1,18 @@
 // js/auth.js
-// Requires the supabase-js CDN script loaded BEFORE this file:
-//   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-//
-// This file creates the Supabase client (used by both auth AND by
-// supabase.js's load()/save()), shows/hides the login screen, and calls
-// bootstrapApplication() only after a real login is confirmed.
 
 const AUTH_SUPABASE_URL = "https://oguqqjxsejcqgavcokkk.supabase.co";
 const AUTH_SUPABASE_ANON_KEY = "sb_publishable_wZ7vl-OIv0jvFb2Qguat_g_13MDdVdV";
 
-// Global client — supabase.js reads window.sbClient and window.currentUserId
-window.sbClient = window.supabase.createClient(AUTH_SUPABASE_URL, AUTH_SUPABASE_ANON_KEY);
+window.sbClient = window.supabase.createClient(AUTH_SUPABASE_URL, AUTH_SUPABASE_ANON_KEY, {
+  auth: {
+    persistSession: true,
+    autoRefreshToken: true,
+    detectSessionInUrl: true
+  }
+});
+
 window.currentUserId = null;
+let isAppInitialized = false;
 
 function showLoginScreen(errorMsg) {
   const overlay = document.getElementById('login-overlay');
@@ -34,9 +35,13 @@ function showApp() {
   if (nav) nav.style.display = '';
 }
 
-async function handleLoginSubmit() {
-  const email = document.getElementById('login-email').value.trim();
-  const password = document.getElementById('login-password').value;
+// 1. Explicitly exposed to global scope for HTML onclick attributes
+window.handleLoginSubmit = async function() {
+  const emailInput = document.getElementById('login-email');
+  const passwordInput = document.getElementById('login-password');
+  
+  const email = emailInput ? emailInput.value.trim() : '';
+  const password = passwordInput ? passwordInput.value : '';
 
   if (!email || !password) {
     showLoginScreen('Please enter both email and password.');
@@ -52,43 +57,54 @@ async function handleLoginSubmit() {
 
   if (error) {
     showLoginScreen('❌ ' + error.message);
-    return;
   }
+};
 
-  window.currentUserId = data.user.id;
-  showApp();
-
-  if (typeof bootstrapApplication === 'function') {
-    bootstrapApplication();
-  }
-}
-
-async function signOutLifeOS() {
+window.signOutLifeOS = async function() {
   await window.sbClient.auth.signOut();
   window.currentUserId = null;
+  isAppInitialized = false;
   location.reload();
+};
+
+async function executeBootstrap() {
+  if (isAppInitialized) return;
+
+  if (typeof bootstrapApplication === 'function') {
+    isAppInitialized = true;
+    try {
+      console.log("🚀 Executing bootstrapApplication...");
+      await bootstrapApplication();
+    } catch (err) {
+      console.error("❌ Exception inside bootstrapApplication:", err);
+      isAppInitialized = false;
+    }
+  } else {
+    setTimeout(executeBootstrap, 100);
+  }
 }
 
-// On page load: check for an existing session (so you don't have to log in
-// every single time) before deciding whether to show the login screen.
-(async function initAuth() {
-  const { data: { session } } = await window.sbClient.auth.getSession();
+// 2. Reactive auth state listener
+window.sbClient.auth.onAuthStateChange((event, session) => {
+  console.log(`🔐 Auth event: ${event}`);
 
   if (session && session.user) {
     window.currentUserId = session.user.id;
     showApp();
-    if (typeof bootstrapApplication === 'function') {
-      bootstrapApplication();
-    }
-  } else {
+    executeBootstrap();
+  } else if (event === 'SIGNED_OUT' || (!session && event === 'INITIAL_SESSION')) {
+    window.currentUserId = null;
+    isAppInitialized = false;
     showLoginScreen();
   }
+});
 
-  // Optional: if the session expires or you sign out in another tab,
-  // bounce back to the login screen instead of leaving a broken app open.
-  window.sbClient.auth.onAuthStateChange((event) => {
-    if (event === 'SIGNED_OUT') {
-      showLoginScreen();
-    }
-  });
-})();
+// 3. Fallback load listener
+document.addEventListener('DOMContentLoaded', async () => {
+  const { data: { session } } = await window.sbClient.auth.getSession();
+  if (session && session.user && !isAppInitialized) {
+    window.currentUserId = session.user.id;
+    showApp();
+    executeBootstrap();
+  }
+});

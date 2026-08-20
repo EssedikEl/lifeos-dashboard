@@ -85,6 +85,32 @@ function autoFillSellInfo(){
   }
 }
 
+// ==== NEW: USDC wallet management ====
+// Buying spends USDC (debit), selling receives USDC (credit).
+// This only affects trades added/edited/deleted from now on — it does NOT
+// retroactively recalculate past trades. Set your real current balance once
+// via manageUsdcWallet(), then the system keeps it accurate going forward.
+
+function manageUsdcWallet() {
+  if (!state.usdcBalance) state.usdcBalance = 0;
+  const input = prompt(
+    `Current USDC Balance: $${fmt(state.usdcBalance)}\n\n` +
+    `Enter an amount to ADD funds (e.g. 500), or a negative number to WITHDRAW (e.g. -200):`
+  );
+  if (input === null) return;
+  const normalized = input.trim().replace(',', '.');
+  const amount = parseFloat(normalized);
+  if (isNaN(amount)) return alert('Please enter a valid number');
+
+  state.usdcBalance += amount;
+  save();
+  renderAll();
+  if (typeof showToast === 'function') {
+    showToast(`✅ USDC wallet updated: $${fmt(state.usdcBalance)}`, 'success');
+  }
+}
+// ======================================
+
 function addTrade(){
   const side = document.getElementById('trade-side').value;
   const date = document.getElementById('trade-date').value;
@@ -106,7 +132,15 @@ function addTrade(){
     const buyTrade = state.trades.find(t => t.id === linkId);
     if(buyTrade) buyTrade.soldBy = trade.id;
   }
-  
+
+  // NEW: update the USDC wallet based on this trade
+  if (!state.usdcBalance) state.usdcBalance = 0;
+  if (side === 'buy') {
+    state.usdcBalance -= total;
+  } else if (side === 'sell') {
+    state.usdcBalance += total;
+  }
+
   state.trades.push(trade);
   save(); 
   renderTrades();
@@ -122,6 +156,14 @@ function deleteTrade(id){
   const t = state.trades.find(x => x.id === id);
   if(t && t.soldBy){ const s = state.trades.find(x => x.id === t.soldBy); if(s) delete s.linkedBuy; }
   if(t && t.linkedBuy){ const b = state.trades.find(x => x.id === t.linkedBuy); if(b) delete b.soldBy; }
+
+  // NEW: reverse this trade's effect on the USDC wallet before removing it
+  if (t) {
+    if (!state.usdcBalance) state.usdcBalance = 0;
+    if (t.side === 'buy') state.usdcBalance += t.total;
+    else if (t.side === 'sell') state.usdcBalance -= t.total;
+  }
+
   state.trades = state.trades.filter(x => x.id !== id);
   save(); 
   renderTrades();
@@ -159,6 +201,10 @@ function saveTradeEdit() {
   const t = state.trades.find(x => x.id == tradeId);
   if (!t) return;
 
+  // NEW: snapshot old values so we can reverse their effect on the USDC wallet
+  const oldTotal = t.total;
+  const oldSide = t.side;
+
   t.date = document.getElementById('edit-trade-date').value;
   t.pair = document.getElementById('edit-trade-pair').value.trim().toUpperCase();
   t.amount = parseFloat(document.getElementById('edit-trade-amount').value);
@@ -166,6 +212,14 @@ function saveTradeEdit() {
   t.fees = parseFloat(document.getElementById('edit-trade-fees').value) || 0;
   t.total = parseFloat(document.getElementById('edit-trade-total').value);
   t.notes = document.getElementById('edit-trade-notes').value.trim();
+
+  // NEW: undo the old trade's wallet effect, then apply the new one
+  if (!state.usdcBalance) state.usdcBalance = 0;
+  if (oldSide === 'buy') state.usdcBalance += oldTotal;
+  else if (oldSide === 'sell') state.usdcBalance -= oldTotal;
+
+  if (t.side === 'buy') state.usdcBalance -= t.total;
+  else if (t.side === 'sell') state.usdcBalance += t.total;
 
   save();
   renderTrades();
@@ -175,6 +229,8 @@ function saveTradeEdit() {
 function renderTradingStats() {
   const statsEl = document.getElementById('pnl-stats');
   if(!statsEl) return;
+
+  if (!state.usdcBalance) state.usdcBalance = 0;
 
   const closed = state.trades.filter(t => t.side === 'sell' && t.linkedBuy);
   const totalPnl = closed.reduce((s, t) => {
@@ -191,16 +247,20 @@ function renderTradingStats() {
 
   statsEl.innerHTML = `
     <div class="stat">
-      <div class="stat-label">REALIZED P&L</div>
-      <div class="stat-val ${totalPnl >= 0 ? 'pos' : 'neg'}">${totalPnl >= 0 ? '+' : ''}$${fmt(totalPnl)}</div>
-      <div class="stat-sub">${closed.length} closed trades</div>
-    </div>
-    <div class="stat">
       <div class="stat-label">CRYPTO PORTFOLIO</div>
       <div class="stat-val neu">$${fmt(cryptoNet)}</div>
       <div class="stat-sub ${unrealizedPnL >= 0 ? 'text-green' : 'text-red'}">
         P&L: ${unrealizedPnL >= 0 ? '+' : ''}$${fmt(unrealizedPnL)}
       </div>
+    </div>
+    <div class="stat" onclick="manageUsdcWallet()">
+      <div class="stat-label">USDC WALLET</div>
+      <div class="stat-val neu">$${fmt(state.usdcBalance)}</div>
+    </div>
+    <div class="stat">
+      <div class="stat-label">REALIZED P&L</div>
+      <div class="stat-val ${totalPnl >= 0 ? 'pos' : 'neg'}">${totalPnl >= 0 ? '+' : ''}$${fmt(totalPnl)}</div>
+      <div class="stat-sub">${closed.length} closed trades</div>
     </div>
     <div class="stat">
       <div class="stat-label">WIN RATE</div>
@@ -210,7 +270,6 @@ function renderTradingStats() {
     <div class="stat">
       <div class="stat-label">OPEN POSITIONS</div>
       <div class="stat-val neu">${state.trades.filter(t => t.side === 'buy' && !t.soldBy).length}</div>
-      <div class="stat-sub">Active trades</div>
     </div>
   `;
 }
@@ -244,7 +303,6 @@ function renderDonutChart(allocation) {
 
     accumulatedPercent += asset.percentage;
 
-    // MODIFICATION DE LA LÉGENDE : Ajout de la valeur en dollars ($) à côté du pourcentage
     legend.innerHTML += `
       <div class="legend-item" style="font-size:11px; margin-bottom:4px;">
         <div class="legend-color" style="background: ${color}; width:10px; height:10px; display:inline-block; margin-right:6px; border-radius:2px;"></div>
@@ -257,12 +315,10 @@ function renderDonutChart(allocation) {
   });
 }
 
-// ================= NOUVEL ALGORITHME DE CALCUL ET COMPORTEMENT DE DCA INTELLIGENT =================
 function renderDcaAdvice(opens) {
   const adviceContainer = document.getElementById('dca-advice-container');
   if (!adviceContainer) return;
 
-  // Groupement des positions ouvertes par crypto pour calculer le PRU global
   const cryptoGroups = {};
   opens.forEach(t => {
     if (!cryptoGroups[t.pair]) {
@@ -270,7 +326,7 @@ function renderDcaAdvice(opens) {
     }
     cryptoGroups[t.pair].totalTokens += t.amount;
     cryptoGroups[t.pair].totalInvested += t.total;
-    cryptoGroups[t.pair].pureCost += (t.price * t.amount); // ✅ pure cost, no fees
+    cryptoGroups[t.pair].pureCost += (t.price * t.amount);
   });
 
   const tokens = Object.keys(cryptoGroups);
@@ -281,7 +337,7 @@ function renderDcaAdvice(opens) {
 
   adviceContainer.innerHTML = tokens.map(pair => {
     const group = cryptoGroups[pair];
-    const pru = group.pureCost / group.totalTokens; // ✅ correct weighted average
+    const pru = group.pureCost / group.totalTokens;
     const currentPrice = livePrices[pair] || 0;
     const ticker = pair.split('-')[0];
 
@@ -294,13 +350,11 @@ function renderDcaAdvice(opens) {
       `;
     }
 
-    // Calcul de l'écart mathématique en pourcentage
     const priceDeviationPct = ((currentPrice - pru) / pru) * 100;
 
     let badgeClass = '';
     let adviceText = '';
 
-    // Application des règles de trading DCA Dynamique
     if (priceDeviationPct <= -15) {
       badgeClass = 'dca-strong-buy';
       adviceText = 'Strong Buy 🔥';
@@ -334,10 +388,10 @@ function renderDcaAdvice(opens) {
 
 function renderTrades() {
   if (!state || !state.trades) return;
+  if (!state.usdcBalance) state.usdcBalance = 0;
 
   renderTradingStats();
 
-  // On garde la liste globale pour le graphique Donut et les conseils DCA (qui ne doivent pas être filtrés)
   const allOpens = state.trades.filter(t => t.side === 'buy' && !t.soldBy);
   const cryptoNet = getCryptoNetWorth();
 
@@ -364,7 +418,6 @@ function renderTrades() {
   if (pairFilterEl) {
     const uniquePairs = [...new Set(allOpens.map(t => t.pair))].sort();
     const currentVal = pairFilterEl.value;
-    // On met à jour la liste déroulante dynamiquement
     pairFilterEl.innerHTML = '<option value="all">All Pairs</option>' + 
       uniquePairs.map(p => `<option value="${p}">${p}</option>`).join('');
     pairFilterEl.value = uniquePairs.includes(currentVal) ? currentVal : 'all';
@@ -410,19 +463,17 @@ function renderTrades() {
       </tr>`;
     }).join('');
 
-    // VÉRIFIER SI LES FILTRES SONT ACTIFS POUR AFFICHER LES LIGNES DE TOTAL
     const isFiltered = pairFilter !== 'all' || startF || endF;
 
     if (isFiltered && filteredOpens.length > 0) {
       const groups = {};
       
-      // 1. Agréger les données par crypto (Pair)
       filteredOpens.forEach(t => {
         if (!groups[t.pair]) groups[t.pair] = { amount: 0, fees: 0, total: 0, pureCost: 0, curVal: 0, pnl: 0 };
         groups[t.pair].amount += t.amount;
         groups[t.pair].fees += (t.fees || 0);
         groups[t.pair].total += t.total;
-        groups[t.pair].pureCost += (t.price * t.amount); // ✅ price × amount, no fees
+        groups[t.pair].pureCost += (t.price * t.amount);
         
         const lp = livePrices[t.pair] || 0;
         if (lp) {
@@ -432,10 +483,9 @@ function renderTrades() {
         }
       });
 
-      // 2. Générer une ligne de résumé par crypto identifiée
       Object.keys(groups).forEach(pair => {
         const g = groups[pair];
-        const pru = g.pureCost / g.amount; // ✅ pure weighted average, fees excluded
+        const pru = g.pureCost / g.amount;
         const pnlPct = g.total > 0 ? (g.pnl / g.total * 100) : 0;
         
         html += `
@@ -526,6 +576,9 @@ async function refreshPrices() {
 
   if (typeof renderTrades === 'function') renderTrades();
   if (typeof renderOverview === 'function') renderOverview();
+
+  // NEW: update today's portfolio_history snapshot (crypto high/low + USDC)
+  if (typeof snapshotPortfolioHistory === 'function') snapshotPortfolioHistory();
 
   if (typeof initPortfolioChart === 'function') initPortfolioChart();
   

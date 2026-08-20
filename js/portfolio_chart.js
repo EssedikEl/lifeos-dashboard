@@ -28,7 +28,9 @@ function groupDataByPeriod(data, period) {
     return {
       labels: last30Days.map(d => d.snapshot_date),
       highs: last30Days.map(d => parseFloat(d.crypto_worth)),
-      lows: last30Days.map(d => parseFloat(d.crypto_worth_low || d.crypto_worth))
+      lows: last30Days.map(d => parseFloat(d.crypto_worth_low || d.crypto_worth)),
+      // NEW: USDC wallet balance snapshot for that day
+      usdc: last30Days.map(d => parseFloat(d.usdc_balance || 0))
     };
   }
 
@@ -46,8 +48,16 @@ function groupDataByPeriod(data, period) {
   const lows = labels.map(label => {
     return Math.min(...groups[label].map(d => parseFloat(d.crypto_worth_low || d.crypto_worth)));
   });
+  // NEW: USDC is a balance, not a fluctuating price — use the last known
+  // value in the period rather than a max/min, since "highest USDC balance
+  // this month" isn't a meaningful concept the way "highest BTC price" is.
+  const usdc = labels.map(label => {
+    const entries = groups[label];
+    const last = entries[entries.length - 1];
+    return parseFloat(last.usdc_balance || 0);
+  });
 
-  return { labels, highs, lows };
+  return { labels, highs, lows, usdc };
 }
 
 function renderChart(data) {
@@ -68,7 +78,8 @@ function renderChart(data) {
           backgroundColor: 'transparent',
           borderWidth: 2,
           pointRadius: data.labels.length > 31 ? 0 : 3,
-          tension: 0.15
+          tension: 0.15,
+          yAxisID: 'y'
         },
         {
           label: 'Daily Low ($)',
@@ -78,7 +89,22 @@ function renderChart(data) {
           borderWidth: 2,
           pointRadius: data.labels.length > 31 ? 0 : 3,
           tension: 0.15,
-          fill: true 
+          fill: true,
+          yAxisID: 'y'
+        },
+        {
+          // NEW: USDC wallet balance line — plotted on its own right-side
+          // axis (y1) since its scale is much smaller than crypto worth
+          // and would otherwise get flattened near zero on a shared axis.
+          label: 'USDC Balance ($)',
+          data: data.usdc,
+          borderColor: '#00d084',
+          backgroundColor: 'transparent',
+          borderWidth: 2,
+          borderDash: [4, 3],
+          pointRadius: data.labels.length > 31 ? 0 : 3,
+          tension: 0.15,
+          yAxisID: 'y1'
         }
       ]
     },
@@ -103,17 +129,82 @@ function renderChart(data) {
           } 
         },
         y: { 
+          position: 'left',
           grid: { color: 'rgba(255, 255, 255, 0.05)' },
           ticks: { 
             color: '#e0e0e0',
             font: { family: 'var(--font-mono)', size: 11 },
             callback: value => '$' + value.toLocaleString() 
           } 
+        },
+        y1: {
+          // NEW: independent right-side axis just for USDC balance
+          position: 'right',
+          grid: { drawOnChartArea: false }, // avoid a second overlapping grid
+          ticks: {
+            color: '#00d084',
+            font: { family: 'var(--font-mono)', size: 11 },
+            callback: value => '$' + value.toLocaleString()
+          }
         }
       }
     }
   });
 }
+
+// ==== NEW: client-side daily snapshot writer ====
+// Called from refreshPrices() in trading.js, roughly every 60s while the
+// app is open. Keeps today's row's crypto_worth as a running HIGH and
+// crypto_worth_low as a running LOW across however many ticks happen today,
+// and stores the current USDC balance alongside it.
+// NOTE: assumes portfolio_history has an 'id' primary key column for the
+// PATCH-by-id call below — adjust if your actual column name differs.
+async function snapshotPortfolioHistory() {
+  try {
+    if (!state) return;
+    const cryptoWorth = getCryptoNetWorth();
+    const usdc = state.usdcBalance || 0;
+    const todayIso = getLocalDateString();
+
+    const checkResp = await fetch(
+      `${SUPABASE_URL}/rest/v1/portfolio_history?id_user=eq.${USER_INSTANCE_ID}&snapshot_date=eq.${todayIso}`,
+      { method: "GET", headers: supabaseHeaders }
+    );
+    if (!checkResp.ok) throw new Error("Snapshot check failed");
+    const existing = await checkResp.json();
+
+    if (existing && existing.length > 0) {
+      const row = existing[0];
+      const newHigh = Math.max(parseFloat(row.crypto_worth) || 0, cryptoWorth);
+      const newLow = Math.min(parseFloat(row.crypto_worth_low ?? row.crypto_worth ?? cryptoWorth), cryptoWorth);
+
+      await fetch(`${SUPABASE_URL}/rest/v1/portfolio_history?id=eq.${row.id}`, {
+        method: "PATCH",
+        headers: supabaseHeaders,
+        body: JSON.stringify({
+          crypto_worth: newHigh,
+          crypto_worth_low: newLow,
+          usdc_balance: usdc
+        })
+      });
+    } else {
+      await fetch(`${SUPABASE_URL}/rest/v1/portfolio_history`, {
+        method: "POST",
+        headers: supabaseHeaders,
+        body: JSON.stringify({
+          id_user: USER_INSTANCE_ID,
+          snapshot_date: todayIso,
+          crypto_worth: cryptoWorth,
+          crypto_worth_low: cryptoWorth,
+          usdc_balance: usdc
+        })
+      });
+    }
+  } catch (e) {
+    console.error("❌ Portfolio snapshot failed:", e);
+  }
+}
+// ==================================================
 
 function changePortfolioPeriod(period) {
   currentPeriod = period;
