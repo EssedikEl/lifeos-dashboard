@@ -68,11 +68,6 @@ function showPage(pageId) {
   const targetTab = document.querySelector(`.nav-tab[onclick*="${pageId}"]`);
   if (targetTab) targetTab.classList.add('active');
 
-  // Trigger Acurast fetch function when switching to 'acurast'
-  if (pageId === 'acurast') {
-    loadAcurastData(); // Replace with your fetch/render function name
-  }
-
   if (typeof renderAll === 'function') {
     renderAll();
   }
@@ -176,11 +171,6 @@ setTimeout(() => {
 async function bootstrapApplication() {
   console.log("🚀 Initialisation de LifeOS...");
   await load(); 
-
-  // ⬇️ CHARGEMENT DES DONNÉES ACURAST
-  if (typeof fetchAcurastNodes === 'function') {
-    await loadAcurastData();
-  }
   
   // INITIALISATION DES FILTRES DE LA PAGE APRES LE CHARGEMENT DES DONNEES
   initFilterPersistence();
@@ -245,9 +235,6 @@ async function bootstrapApplication() {
       if (document.getElementById('bday-date')) document.getElementById('bday-date').value = newTodayIso; 
 
       if (typeof renderAll === 'function') renderAll(); 
-      
-      // Refresh Acurast nodes on new day rollover as well
-      if (typeof fetchAcurastNodes === 'function') fetchAcurastNodes();
     }
   }, 60000);
 }
