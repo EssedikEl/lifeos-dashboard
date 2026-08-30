@@ -202,7 +202,7 @@ function saveInventoryEdit() {
   if (inv) {
     inv.hours = parseFloat(document.getElementById('edit-inv-hours').value) || 0;
     inv.driveHours = parseFloat(document.getElementById('edit-inv-drive-hours').value) || 0;
-    inv.pph = parseInt(document.getElementById('edit-inv-pph').value) || 0;
+    inv.pph = parseFloat(document.getElementById('edit-inv-pph').value) || 0;
     inv.accuracy = parseFloat(document.getElementById('edit-inv-accuracy').value) || 0;
 
     save();

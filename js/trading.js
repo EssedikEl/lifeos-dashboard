@@ -125,12 +125,18 @@ function addTrade(){
 
   const trade = {id:state.tradeCounter++,side,date,pair,amount,price,total,fees,notes};
   
+  // NEW: capture the term (defaults to 'long' if the select doesn't exist yet)
+  const termEl = document.getElementById('trade-term');
+  trade.term = termEl ? termEl.value : 'long';
+
   if(side === 'sell'){
     const linkId = parseInt(document.getElementById('trade-link-buy').value);
     if(!linkId) return alert('Please link this sell to a BUY trade');
     trade.linkedBuy = linkId;
     const buyTrade = state.trades.find(t => t.id === linkId);
     if(buyTrade) buyTrade.soldBy = trade.id;
+    // A sell inherits its term from the buy it's closing
+    trade.term = buyTrade ? (buyTrade.term || 'long') : 'long';
   }
 
   // NEW: update the USDC wallet based on this trade
@@ -140,6 +146,14 @@ function addTrade(){
   } else if (side === 'sell') {
     state.usdcBalance += total;
   }
+
+  // NEW: also track the same movement in the long/short DCA pockets,
+  // in parallel with the existing single usdcBalance above (untouched).
+  if (typeof adjustTermBucket === 'function') {
+    adjustTermBucket(trade.term, side === 'buy' ? -total : total);
+  }
+  if (typeof state.lastTermByPair === 'undefined') state.lastTermByPair = {};
+  if (side === 'buy') state.lastTermByPair[pair] = trade.term;
 
   state.trades.push(trade);
   save(); 
@@ -162,6 +176,11 @@ function deleteTrade(id){
     if (!state.usdcBalance) state.usdcBalance = 0;
     if (t.side === 'buy') state.usdcBalance += t.total;
     else if (t.side === 'sell') state.usdcBalance -= t.total;
+
+    // NEW: same reversal in the long/short pockets
+    if (typeof adjustTermBucket === 'function') {
+      adjustTermBucket(t.term || 'long', t.side === 'buy' ? t.total : -t.total);
+    }
   }
 
   state.trades = state.trades.filter(x => x.id !== id);
@@ -221,6 +240,13 @@ function saveTradeEdit() {
   if (t.side === 'buy') state.usdcBalance -= t.total;
   else if (t.side === 'sell') state.usdcBalance += t.total;
 
+  // NEW: same undo/reapply in the long/short pockets (term doesn't change here)
+  if (typeof adjustTermBucket === 'function') {
+    const term = t.term || 'long';
+    adjustTermBucket(term, oldSide === 'buy' ? oldTotal : -oldTotal);
+    adjustTermBucket(term, t.side === 'buy' ? -t.total : t.total);
+  }
+
   save();
   renderTrades();
   closeModal('modal-trade-edit');
@@ -253,9 +279,10 @@ function renderTradingStats() {
         P&L: ${unrealizedPnL >= 0 ? '+' : ''}$${fmt(unrealizedPnL)}
       </div>
     </div>
-    <div class="stat" onclick="manageUsdcWallet()">
+    <div class="stat">
       <div class="stat-label">USDC WALLET</div>
-      <div class="stat-val neu">$${fmt(state.usdcBalance)}</div>
+      <div class="stat-val neu">$${fmt((state.usdcLongBalance || 0) + (state.usdcShortBalance || 0))}</div>
+      <div class="stat-sub">Long + Court (voir Assistant DCA)</div>
     </div>
     <div class="stat">
       <div class="stat-label">REALIZED P&L</div>
@@ -410,6 +437,7 @@ function renderTrades() {
 
   renderDonutChart(allocation);
   renderDcaAdvice(allOpens);
+  if (typeof renderDcaAdvisor === 'function') renderDcaAdvisor();
 
   // ==========================================
   // SECTION FILTRES POUR LE TABLEAU (NOUVEAU)
@@ -445,7 +473,7 @@ function renderTrades() {
       return `<tr>
         <td><span class="badge badge-green">#${t.id}</span></td>
         <td>${t.date}</td>
-        <td style="color:var(--text);font-weight:500">${t.pair}</td>
+        <td style="color:var(--text);font-weight:500">${t.pair} <span class="badge ${(t.term||'long') === 'short' ? 'badge-amber' : 'badge-blue'}" style="cursor:pointer" onclick="reclassifyTradeTerm(${t.id})" title="Cliquer pour changer le terme">${(t.term||'long') === 'short' ? 'Court' : 'Long'}</span></td>
         <td>${t.amount}</td>
         <td>$${fmt(t.price)}</td>
         <td>$${fmt(t.fees)}</td>

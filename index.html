@@ -276,10 +276,16 @@
         <div style="flex:1;min-width:280px">
           <div class="sec-head"><div class="sec-title">Add Trade</div></div>
           <div class="card">
-            <div class="form-row cols2">
+            <div class="form-row cols3">
               <div class="form-group"><div class="form-label">Side</div>
                 <select id="trade-side" onchange="toggleSellField()">
                   <option value="buy">BUY</option><option value="sell">SELL</option>
+                </select>
+              </div>
+              <div class="form-group"><div class="form-label">Terme</div>
+                <select id="trade-term">
+                  <option value="long">Long terme</option>
+                  <option value="short">Court terme</option>
                 </select>
               </div>
               <div class="form-group"><div class="form-label">Date</div><input type="date" id="trade-date"></div>
@@ -292,7 +298,7 @@
             </div>
 
             <div class="form-row cols2">
-              <div class="form-group"><div class="form-label">Pair (e.g. BTC-USDC)</div><input type="text" id="trade-pair" placeholder="BTC-USDC" style="text-transform:uppercase"></div>
+              <div class="form-group"><div class="form-label">Pair (e.g. BTC-USDC)</div><input type="text" id="trade-pair" placeholder="BTC-USDC" style="text-transform:uppercase" oninput="prefillTermForPair()"></div>
               <div class="form-group"><div class="form-label">Amount (crypto)</div><input type="number" id="trade-amount" placeholder="0.001" step="any" oninput="calcFromTotal()"></div>
             </div>
             <div class="form-row cols3">
@@ -333,6 +339,41 @@
         <div style="position: relative; height: 260px; width: 100%;">
           <canvas id="portfolioChart"></canvas>
         </div>
+      </div>
+
+      <div class="card mb16">
+        <div class="sec-head">
+          <div class="sec-title">🎯 Assistant DCA Intelligent</div>
+        </div>
+
+        <!-- Poches de liquidité -->
+        <div class="grid2 mb16" id="dca-pockets"></div>
+
+        <!-- Zone du Graphique -->
+        <div class="mb16" style="background: rgba(255, 255, 255, 0.02); border: 1px solid rgba(255, 255, 255, 0.05); border-radius: 8px; padding: 16px;">
+          
+          <!-- Dropdown centré -->
+          <div style="display: flex; justify-content: center; margin-bottom: 16px;">
+            <select id="dca-chart-pair" onchange="renderDcaTimelineChart()" style="padding: 6px 16px; font-size: 13px; font-weight: 600; border-radius: 6px; background: #1e1e24; color: #fff; border: 1px solid rgba(255, 255, 255, 0.15); cursor: pointer; outline: none; width: auto; text-align: center;">
+              <!-- Dynamique -->
+            </select>
+          </div>
+
+          <div style="position: relative; height: 280px; width: 100%;">
+            <canvas id="dcaTimelineChart"></canvas>
+          </div>
+
+          <div style="display:flex; flex-wrap:wrap; gap:16px; justify-content:center; margin-top:12px; font-size:11px; color:var(--text3)">
+            <span style="display:flex; align-items:center; gap:5px;"><span style="width:9px; height:9px; border-radius:50%; background:#00d084; display:inline-block"></span>Position en profit</span>
+            <span style="display:flex; align-items:center; gap:5px;"><span style="width:9px; height:9px; border-radius:50%; background:#ff4d4d; display:inline-block"></span>Position en perte</span>
+            <span style="display:flex; align-items:center; gap:5px;"><span style="width:9px; height:9px; border-radius:50%; background:#00a2ff; display:inline-block"></span>Long terme</span>
+            <span style="display:flex; align-items:center; gap:5px;"><span style="width:9px; height:9px; border-radius:50%; background:#00a2ff; border:2px solid #ffffff; display:inline-block"></span>Court terme</span>
+          </div>
+        </div>
+
+        <!-- Signaux d'achat et de vente -->
+        <div id="dca-buy-signals" class="mb16"></div>
+        <div id="dca-sell-signals"></div>
       </div>
 
       <div class="card mb16">
@@ -723,11 +764,13 @@
   <script src="js/app.js"></script>
   <script src="js/overview.js"></script>
   <script src="js/life.js"></script>
+  <script src="js/dca.js"></script>
   <script src="js/trading.js"></script>
   <script src="js/inventories.js"></script>
   <script src="js/tasks.js"></script>
   <script src="js/notion_sync.js"></script>
-
+  <script src="js/dca_chart.js"></script>
+  <script src="js/dca.js"></script>
   <script src="js/portfolio_chart.js"></script>
 </body>
 </html>
