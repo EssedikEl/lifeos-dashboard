@@ -214,3 +214,51 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* --- Ajustements pour Téléphone (Mobile Responsive) --- */
+@media (max-width: 768px) {
+  /* 1. Réorganisation des grilles en une seule colonne */
+  .grid5, .grid4, .grid3, .grid2 {
+    grid-template-columns: 1fr !important;
+    gap: 12px !important;
+  }
+
+  /* 2. Empilement des formulaires et des mises en page Flex */
+  .form-row.cols2, .form-row.cols3, .overview-flex-layout, .trading-layout {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 12px !important;
+  }
+
+  /* 3. Sécurité pour que les tableaux défilent horizontalement */
+  .tbl-wrap {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    margin-bottom: 16px;
+  }
+
+  /* 4. Ajustement du menu de navigation */
+  #nav {
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+    padding: 10px;
+  }
+
+  .nav-tab {
+    font-size: 13px;
+    padding: 6px 10px;
+    flex-grow: 1;
+    text-align: center;
+  }
+
+  /* 5. Le graphique Donut et l'assistant DCA s'empilent */
+  .chart-container {
+    flex-direction: column;
+  }
+  
+  /* 6. Optimisation de l'espace global */
+  .page {
+    padding: 12px !important;
+  }
+}
