@@ -215,50 +215,127 @@
   }
 }
 
-/* --- Ajustements pour Téléphone (Mobile Responsive) --- */
-@media (max-width: 768px) {
-  /* 1. Réorganisation des grilles en une seule colonne */
-  .grid5, .grid4, .grid3, .grid2 {
-    grid-template-columns: 1fr !important;
-    gap: 12px !important;
-  }
+/* ==========================================================
+   PASSE RESPONSIVE MOBILE — s'applique à toutes les pages
+   ========================================================== */
 
-  /* 2. Empilement des formulaires et des mises en page Flex */
-  .form-row.cols2, .form-row.cols3, .overview-flex-layout, .trading-layout {
-    display: flex !important;
-    flex-direction: column !important;
-    gap: 12px !important;
-  }
+/* Manquait dans le CSS: cette classe est utilisée dans index.html
+   (page Overview) mais n'avait aucune règle associée. */
+.mobile-column-layout {
+  /* comportement desktop inchangé par défaut (flex déjà défini plus haut) */
+}
 
-  /* 3. Sécurité pour que les tableaux défilent horizontalement */
-  .tbl-wrap {
+@media (max-width: 900px) {
+  /* NAV — devient défilable horizontalement au lieu de déborder/casser */
+  #nav {
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
-    margin-bottom: 16px;
+    padding: 0 12px;
   }
-
-  /* 4. Ajustement du menu de navigation */
-  #nav {
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 8px;
-    padding: 10px;
-  }
-
+  #nav::-webkit-scrollbar { height: 0; }
   .nav-tab {
-    font-size: 13px;
-    padding: 6px 10px;
-    flex-grow: 1;
-    text-align: center;
+    padding: 16px 14px;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .nav-logo {
+    flex-shrink: 0;
+    margin-right: 16px;
+  }
+  .dropdown-container {
+    flex-shrink: 0;
   }
 
-  /* 5. Le graphique Donut et l'assistant DCA s'empilent */
-  .chart-container {
+  #app {
+    padding: 14px;
+  }
+
+  /* Colonnes flex (Overview / Trading / Inventories / Tasks) empilées */
+  .mobile-column-layout,
+  .trading-layout {
     flex-direction: column;
   }
-  
-  /* 6. Optimisation de l'espace global */
-  .page {
-    padding: 12px !important;
+  .mobile-column-layout > div,
+  .trading-layout > div {
+    min-width: 0 !important;
+    width: 100%;
+  }
+
+  .timeline-column, .agenda-column {
+    min-width: 0;
+  }
+
+  /* Grilles de stats — 2 colonnes avant de passer à 1 sur très petit écran */
+  .grid2, .grid3, .grid4, .grid5 {
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+
+  /* Formulaires — tout empilé en 1 colonne, plus facile au doigt */
+  .form-row.cols2, .form-row.cols3, .form-row.cols4 {
+    grid-template-columns: 1fr;
+  }
+
+  /* Cibles tactiles plus grandes */
+  input, select, .btn {
+    font-size: 16px; /* empêche le zoom auto iOS au focus d'un champ */
+  }
+  .btn-icon {
+    width: 36px;
+    height: 36px;
+    font-size: 16px;
+  }
+  .btn-sm.btn-icon {
+    width: 32px;
+    height: 32px;
+  }
+
+  /* En-têtes de section qui débordaient avec boutons/filtres à droite */
+  .sec-head {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  /* Modals: marge de sécurité sur petit écran */
+  .modal {
+    width: 100%;
+    padding: 18px;
+  }
+
+  /* Graphiques: hauteur réduite pour rester lisible sans trop défiler */
+  #portfolioChart, #dcaTimelineChart {
+    max-height: 220px;
+  }
+
+  /* Tableaux: on garde le défilement horizontal existant, mais on fige
+     la première colonne pour garder un repère (ID/Date) visible pendant
+     le scroll horizontal, et on resserre un peu le texte. */
+  .tbl-wrap table {
+    font-size: 11px;
+  }
+  .tbl-wrap th, .tbl-wrap td {
+    padding: 8px 8px;
+    white-space: nowrap;
+  }
+  .tbl-wrap th:first-child, .tbl-wrap td:first-child {
+    position: sticky;
+    left: 0;
+    background: var(--bg2);
+    z-index: 1;
+  }
+  .tbl-wrap tr:hover td:first-child {
+    background: var(--bg3);
+  }
+}
+
+@media (max-width: 480px) {
+  /* Sur téléphone étroit, même les grilles à 2 colonnes redeviennent
+     trop serrées pour les stats avec labels longs */
+  .grid3, .grid4, .grid5 {
+    grid-template-columns: 1fr;
+  }
+  .agenda-legend {
+    flex-wrap: wrap;
+    gap: 8px 14px;
   }
 }
