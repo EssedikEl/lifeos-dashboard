@@ -339,3 +339,120 @@
     gap: 8px 14px;
   }
 }
+
+/* ==========================================================
+   TABLEAUX -> CARTES sur mobile étroit (<600px)
+   Générique pour tous les tableaux dans .tbl-wrap: chaque ligne
+   devient une carte empilée, chaque cellule affiche un label
+   (position de colonne connue et fixe -> aucun JS à toucher).
+   ========================================================== */
+@media (max-width: 600px) {
+  .tbl-wrap table { display: block; width: 100%; }
+  .tbl-wrap thead { display: none; }
+  .tbl-wrap tbody { display: block; }
+  .tbl-wrap tr {
+    display: block;
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px;
+    margin-bottom: 10px;
+  }
+  .tbl-wrap td {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    border: none;
+    padding: 5px 0;
+    white-space: normal;
+    position: static; /* neutralise le sticky prévu pour le mode scroll 600-900px */
+    text-align: right;
+  }
+  .tbl-wrap td::before {
+    content: "";
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text3);
+    text-transform: uppercase;
+    letter-spacing: .4px;
+    flex-shrink: 0;
+    text-align: left;
+  }
+
+  /* --- Open Positions (Trading) --- */
+  #open-positions td:nth-child(1)::before { content: "ID"; }
+  #open-positions td:nth-child(2)::before { content: "Date"; }
+  #open-positions td:nth-child(3)::before { content: "Pair"; }
+  #open-positions td:nth-child(4)::before { content: "Amount"; }
+  #open-positions td:nth-child(5)::before { content: "Buy price"; }
+  #open-positions td:nth-child(6)::before { content: "Fees"; }
+  #open-positions td:nth-child(7)::before { content: "Paid (USDC)"; }
+  #open-positions td:nth-child(8)::before { content: "Current price"; }
+  #open-positions td:nth-child(9)::before { content: "Current value"; }
+  #open-positions td:nth-child(10)::before { content: "Unrealized P&L"; }
+  #open-positions td:nth-child(11)::before { content: "% Change"; }
+  #open-positions td:nth-child(12)::before { content: "Actions"; }
+
+  /* --- Closed Trades (Trading) --- */
+  #closed-trades td:nth-child(1)::before { content: "Buy ID"; }
+  #closed-trades td:nth-child(2)::before { content: "Date buy"; }
+  #closed-trades td:nth-child(3)::before { content: "Date sell"; }
+  #closed-trades td:nth-child(4)::before { content: "Pair"; }
+  #closed-trades td:nth-child(5)::before { content: "Amount"; }
+  #closed-trades td:nth-child(6)::before { content: "Buy price"; }
+  #closed-trades td:nth-child(7)::before { content: "Sell price"; }
+  #closed-trades td:nth-child(8)::before { content: "Total fees"; }
+  #closed-trades td:nth-child(9)::before { content: "Invested"; }
+  #closed-trades td:nth-child(10)::before { content: "Returned"; }
+  #closed-trades td:nth-child(11)::before { content: "P&L"; }
+  #closed-trades td:nth-child(12)::before { content: "ROI"; }
+  #closed-trades td:nth-child(13)::before { content: "Actions"; }
+
+  /* --- Open Inventories (RGIS) --- */
+  #open-inventories td:nth-child(1)::before { content: "Terminé ?"; }
+  #open-inventories td:nth-child(2)::before { content: "ID"; }
+  #open-inventories td:nth-child(3)::before { content: "Date"; }
+  #open-inventories td:nth-child(4)::before { content: "Heure"; }
+  #open-inventories td:nth-child(5)::before { content: "Magasin"; }
+  #open-inventories td:nth-child(6)::before { content: "Rendez-vous"; }
+  #open-inventories td:nth-child(7)::before { content: "Action"; }
+
+  /* --- Closed Inventories (RGIS) --- */
+  #closed-inventories td:nth-child(1)::before { content: "ID"; }
+  #closed-inventories td:nth-child(2)::before { content: "Date"; }
+  #closed-inventories td:nth-child(3)::before { content: "Magasin"; }
+  #closed-inventories td:nth-child(4)::before { content: "Heures"; }
+  #closed-inventories td:nth-child(5)::before { content: "Conduite"; }
+  #closed-inventories td:nth-child(6)::before { content: "PPH"; }
+  #closed-inventories td:nth-child(7)::before { content: "Précision"; }
+  #closed-inventories td:nth-child(8)::before { content: "Rendez-vous"; }
+  #closed-inventories td:nth-child(9)::before { content: "Payé"; }
+  #closed-inventories td:nth-child(10)::before { content: "Actions"; }
+
+  /* --- Todo list (Tasks) --- */
+  #todo-list-tbody td:nth-child(1)::before { content: "Fait"; }
+  #todo-list-tbody td:nth-child(2)::before { content: "Type"; }
+  #todo-list-tbody td:nth-child(3)::before { content: "Description"; }
+  #todo-list-tbody td:nth-child(4)::before { content: "Échéance"; }
+  #todo-list-tbody td:nth-child(5)::before { content: "Heure"; }
+
+  /* --- Birthdays (Tasks) --- */
+  #birthday-list-tbody td:nth-child(1)::before { content: "Nom"; }
+  #birthday-list-tbody td:nth-child(2)::before { content: "Naissance"; }
+  #birthday-list-tbody td:nth-child(3)::before { content: "Statut"; }
+
+  /* --- Transaction History (Life & Budget) --- */
+  #tx-list td:nth-child(1)::before { content: "Date"; }
+  #tx-list td:nth-child(2)::before { content: "Description"; }
+  #tx-list td:nth-child(3)::before { content: "Catégorie"; }
+  #tx-list td:nth-child(4)::before { content: "Compte"; }
+  #tx-list td:nth-child(5)::before { content: "Montant"; }
+
+  /* --- Recent Movements (Overview) --- */
+  #movements-list td:nth-child(1)::before { content: "Date"; }
+  #movements-list td:nth-child(2)::before { content: "Description"; }
+  #movements-list td:nth-child(3)::before { content: "Compte"; }
+  #movements-list td:nth-child(4)::before { content: "Montant"; }
+  #movements-list td:nth-child(5)::before { content: "Solde après"; }
+}
