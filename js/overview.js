@@ -43,7 +43,7 @@ function renderAccountCards() {
       <div class="stat-val pos">$${fmt(cryptoValue)}</div>
       <div class="stat-sub">Live valuation</div>
     </div>
-    <div class="stat" style="border-left: 3px solid var(--text)">
+    <div class="stat" style="border: 3px solid var(--text)">
       <div class="stat-label">TOTAL NET WORTH</div>
       <div class="stat-val pos">${fmt(totalCash)} €</div>
       <div class="stat-sub">Banks + Cash</div>
