@@ -15,6 +15,9 @@ function renderLife() {
   renderBudgets();
   renderSubs(); 
   populateMonthFilter();
+
+  // NEW: objectifs d'épargne — module additif, ne touche à rien d'existant
+  if (typeof renderGoals === 'function') renderGoals();
 }
 
 function acctName(id){ return (state.accounts.find(a=>a.id===id)||{name:'?'}).name }

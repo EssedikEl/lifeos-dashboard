@@ -5,15 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>LifeOS - Dashboard</title>
   <link rel="stylesheet" href="css/style.css">
-
-  <!-- PWA -->
-  <link rel="manifest" href="manifest.json">
-  <meta name="theme-color" content="#0a0c0f">
-  <link rel="icon" href="icons/icon-192.png">
-  <link rel="apple-touch-icon" href="icons/icon-192.png">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="LifeOS">
   <style>
     .agenda-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; text-align: center; }
     .agenda-header-day { font-size: 10px; font-weight: 600; color: var(--text3); text-transform: uppercase; padding: 4px 0; }
@@ -241,6 +232,31 @@
             <button class="btn btn-sm" onclick="openModal('modal-budget')">+ Add</button>
           </div>
           <div class="card" id="budget-list" style="max-height:320px;overflow-y:auto"></div>
+        </div>
+      </div>
+
+      <div class="card mb16">
+        <div class="sec-head"><div class="sec-title">🎯 Objectifs d'épargne</div></div>
+
+        <div class="form-row cols2" style="margin-bottom:16px">
+          <div class="form-group">
+            <div class="form-label">Compte dédié aux objectifs</div>
+            <select id="goals-account" onchange="setGoalsAccount(this.value)"></select>
+          </div>
+          <div class="form-group">
+            <div class="form-label">Solde disponible</div>
+            <div id="goals-account-balance" style="padding:8px 12px; background:var(--bg3); border-radius:6px; font-family:var(--font-mono); font-weight:600;">—</div>
+          </div>
+        </div>
+
+        <div id="goals-list"></div>
+
+        <hr style="margin:16px 0; border-top:1px solid var(--border);">
+
+        <div class="form-row cols3">
+          <div class="form-group"><div class="form-label">Nom de l'objectif</div><input type="text" id="goal-name" placeholder="ex: PC Gamer"></div>
+          <div class="form-group"><div class="form-label">Montant cible (€)</div><input type="number" id="goal-target" min="0" step="0.01" placeholder="0.00"></div>
+          <div class="form-group" style="justify-content:flex-end"><button class="btn btn-green w100" onclick="addGoal()">+ Ajouter</button></div>
         </div>
       </div>
 
@@ -773,6 +789,8 @@
   <script src="js/app.js"></script>
   <script src="js/overview.js"></script>
   <script src="js/life.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.2/Sortable.min.js"></script>
+  <script src="js/goals.js"></script>
   <script src="js/dca.js"></script>
   <script src="js/trading.js"></script>
   <script src="js/inventories.js"></script>
@@ -781,14 +799,5 @@
   <script src="js/dca_chart.js"></script>
   <script src="js/dca.js"></script>
   <script src="js/portfolio_chart.js"></script>
-
-  <script>
-    if ('serviceWorker' in navigator) {
-      window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js')
-          .catch(err => console.warn('SW registration failed:', err));
-      });
-    }
-  </script>
 </body>
 </html>
