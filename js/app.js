@@ -96,6 +96,7 @@ function renderAll() {
     if (typeof renderTrades === 'function') renderTrades();
     if (typeof renderInventories === 'function') renderInventories();
     if (typeof renderTasks === 'function') renderTasks();
+    if (typeof renderOverviewGoals === 'function') renderOverviewGoals();
   }, 50);
 }
 

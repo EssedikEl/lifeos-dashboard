@@ -6,6 +6,7 @@ function renderOverview() {
   if (!state) return;
   
   renderAccountCards();
+  renderOverviewGoals();
 
   const today = new Date(); 
   renderTodayTimeline(today);
@@ -40,7 +41,7 @@ function renderAccountCards() {
   container.innerHTML = accountsHtml + `
     <div class="stat" style="border-left: 3px solid var(--purple)">
       <div class="stat-label">CRYPTO PORTFOLIO</div>
-      <div class="stat-val pos">$${fmt(cryptoValue)}</div>
+      <div class="stat-val pos">$${fmt(cryptoValue + state.usdcLongBalance + state.usdcShortBalance)}</div>
       <div class="stat-sub">Live valuation</div>
     </div>
     <div class="stat" style="border: 3px solid var(--text)">
@@ -283,4 +284,76 @@ function updateAcctBalance(id, val) {
     if (typeof save === 'function') save(); 
     renderAll(); 
   }
+}
+
+function renderOverviewGoals() {
+  const container = document.getElementById('overview-goals-container');
+  if (!container || !state) return;
+
+  if (!state.savingsGoals) state.savingsGoals = [];
+
+  // Lit directement l'état, plus la valeur d'un <select> d'une autre page
+  // (fragile si Overview se rend avant que Life & Budget ait initialisé le menu)
+  const accountId = state.savingsAccountId || (state.accounts[0] && state.accounts[0].id);
+  const account = (state.accounts || []).find(a => a.id === accountId);
+  const balance = account ? account.balance : 0;
+
+  const allRows = typeof getGoalsAllocation === 'function'
+    ? getGoalsAllocation(state.savingsGoals, balance)
+    : [];
+
+  // Coup d'œil rapide = seulement ce qui n'est pas encore atteint.
+  // Les objectifs cochés restent visibles en entier sur Life & Budget.
+  const activeRows = allRows.filter(r => !r.goal.done);
+  const doneCount = allRows.length - activeRows.length;
+
+  if (activeRows.length === 0) {
+    container.innerHTML = allRows.length > 0
+      ? `<p style="color:var(--text3); font-size:13px;">🎉 Tous les objectifs sont atteints !</p>`
+      : `<p style="color:var(--text3); font-size:13px;">Aucun objectif défini pour l'instant.</p>`;
+    const noteElEmpty = document.getElementById('overview-goals-note');
+    if (noteElEmpty) noteElEmpty.textContent = '';
+    return;
+  }
+
+  const MAX_SHOWN = 4;
+  const shown = activeRows.slice(0, MAX_SHOWN);
+  const hiddenCount = activeRows.length - shown.length;
+
+  const cardsHtml = shown.map(({ goal, allocated, pct }) => {
+    const radius = 36;
+    const circumference = 2 * Math.PI * radius;
+    const offset = circumference - (pct / 100) * circumference;
+    const strokeColor = pct >= 100 ? 'var(--green)' : 'var(--blue)';
+
+    return `
+      <div class="circular-goal">
+        <div class="circular-goal-ring">
+          <svg viewBox="0 0 88 88">
+            <circle class="bg" cx="44" cy="44" r="${radius}"></circle>
+            <circle class="progress" cx="44" cy="44" r="${radius}"
+                    stroke-dasharray="${circumference}"
+                    stroke-dashoffset="${offset}"
+                    style="stroke: ${strokeColor};"></circle>
+          </svg>
+          <div class="circular-goal-content">
+            <span class="percentage">${Math.round(pct)}%</span>
+          </div>
+        </div>
+        <div class="circular-goal-name" title="${escapeHtml(goal.name)}">${escapeHtml(goal.name)}</div>
+        <div style="font-size:10px; color:var(--text3); margin-top:2px; font-family:var(--font-mono); white-space:nowrap;">${Math.round(allocated)}&nbsp;/&nbsp;${Math.round(goal.target)}&nbsp;€</div>
+      </div>
+    `;
+  }).join('');
+
+  container.innerHTML = cardsHtml;
+
+  // La note "+N autres / N atteints" va dans l'en-tête de section (en haut
+  // à droite), plus dans le corps de la carte — évite l'espace vide en bas.
+  const noteParts = [];
+  if (hiddenCount > 0) noteParts.push(`+${hiddenCount} autre${hiddenCount > 1 ? 's' : ''}`);
+  if (doneCount > 0) noteParts.push(`${doneCount} atteint${doneCount > 1 ? 's' : ''} ✓`);
+
+  const noteEl = document.getElementById('overview-goals-note');
+  if (noteEl) noteEl.textContent = noteParts.join(' · ');
 }

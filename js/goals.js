@@ -5,6 +5,29 @@
 
 let goalsSortableInstance = null;
 
+// Calcule la cascade de financement pour une liste de goals selon un solde
+// donné. Ne mute rien — retourne [{goal, allocated, pct}], trié par
+// priorité. Fonction PARTAGÉE: utilisée à la fois par renderGoals()
+// (Life & Budget) et renderOverviewGoals() (Overview), pour éviter que
+// les deux vues divergent si la règle de calcul change un jour.
+function getGoalsAllocation(goals, accountBalance) {
+  const sorted = [...(goals || [])].sort((a, b) => (a.order || 0) - (b.order || 0));
+  let remaining = accountBalance || 0;
+
+  return sorted.map(g => {
+    let allocated, pct;
+    if (g.done) {
+      allocated = g.target;
+      pct = 100;
+    } else {
+      allocated = Math.max(0, Math.min(remaining, g.target));
+      remaining -= allocated;
+      pct = g.target > 0 ? Math.min(100, Math.round((allocated / g.target) * 100)) : 0;
+    }
+    return { goal: g, allocated, pct };
+  });
+}
+
 function populateGoalsAccountSelect() {
   const sel = document.getElementById('goals-account');
   if (!sel || !state.accounts) return;
@@ -106,43 +129,32 @@ function renderGoals() {
   const balanceEl = document.getElementById('goals-account-balance');
   if (balanceEl) balanceEl.textContent = account ? `${fmt(account.balance)} €` : '—';
 
-  const sorted = [...state.savingsGoals].sort((a, b) => (a.order || 0) - (b.order || 0));
-
-  let remaining = account ? account.balance : 0;
-
-  const rows = sorted.map(g => {
-    let allocated, pct;
-    if (g.done) {
-      allocated = g.target;
-      pct = 100;
-    } else {
-      allocated = Math.max(0, Math.min(remaining, g.target));
-      remaining -= allocated;
-      pct = g.target > 0 ? Math.min(100, Math.round((allocated / g.target) * 100)) : 0;
-    }
-    return { g, allocated, pct };
-  });
+  const rows = getGoalsAllocation(state.savingsGoals, account ? account.balance : 0);
 
   const listEl = document.getElementById('goals-list');
-  if (!listEl) return;
-
-  listEl.innerHTML = rows.map(({ g, allocated, pct }) => `
-    <div class="goal-item" data-id="${g.id}" style="display:flex; align-items:center; gap:10px; background:var(--bg3); border:1px solid var(--border); border-radius:8px; padding:12px 14px; margin-bottom:8px; ${g.done ? 'opacity:.55' : ''}">
-      <span class="goal-drag-handle" style="cursor:grab; color:var(--text3); font-size:16px; padding:0 4px; touch-action:none;">⠿</span>
-      <input type="checkbox" ${g.done ? 'checked' : ''} onclick="toggleGoalDone(${g.id})" style="width:18px; height:18px; cursor:pointer; flex-shrink:0;">
-      <div style="flex:1; min-width:0;">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px; gap:8px;">
-          <span style="font-weight:600; ${g.done ? 'text-decoration:line-through; color:var(--text3);' : ''}">${escapeHtml(g.name)}</span>
-          <span style="font-size:12px; font-family:var(--font-mono); color:var(--text2); white-space:nowrap;">${fmt(allocated)} / ${fmt(g.target)} €</span>
+  if (listEl) {
+    listEl.innerHTML = rows.map(({ goal: g, allocated, pct }) => `
+      <div class="goal-item" data-id="${g.id}" style="display:flex; align-items:center; gap:10px; background:var(--bg3); border:1px solid var(--border); border-radius:8px; padding:12px 14px; margin-bottom:8px; ${g.done ? 'opacity:.55' : ''}">
+        <span class="goal-drag-handle" style="cursor:grab; color:var(--text3); font-size:16px; padding:0 4px; touch-action:none;">⠿</span>
+        <input type="checkbox" ${g.done ? 'checked' : ''} onclick="toggleGoalDone(${g.id})" style="width:18px; height:18px; cursor:pointer; flex-shrink:0;">
+        <div style="flex:1; min-width:0;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px; gap:8px;">
+            <span style="font-weight:600; ${g.done ? 'text-decoration:line-through; color:var(--text3);' : ''}">${escapeHtml(g.name)}</span>
+            <span style="font-size:12px; font-family:var(--font-mono); color:var(--text2); white-space:nowrap;">${fmt(allocated)} / ${fmt(g.target)} €</span>
+          </div>
+          ${!g.done
+            ? `<div class="progress-bar"><div class="progress-fill" style="width:${pct}%; background:${pct >= 100 ? 'var(--green)' : 'var(--blue)'};"></div></div>`
+            : `<div style="font-size:11px; color:var(--green);">✓ Objectif atteint</div>`
+          }
         </div>
-        ${!g.done
-          ? `<div class="progress-bar"><div class="progress-fill" style="width:${pct}%; background:${pct >= 100 ? 'var(--green)' : 'var(--blue)'};"></div></div>`
-          : `<div style="font-size:11px; color:var(--green);">✓ Objectif atteint</div>`
-        }
+        <button class="btn btn-sm btn-icon btn-red" onclick="deleteGoal(${g.id})">✕</button>
       </div>
-      <button class="btn btn-sm btn-icon btn-red" onclick="deleteGoal(${g.id})">✕</button>
-    </div>
-  `).join('') || '<div class="text-muted" style="font-size:13px; padding:8px 0;">Aucun objectif défini pour l\'instant.</div>';
+    `).join('') || '<div class="text-muted" style="font-size:13px; padding:8px 0;">Aucun objectif défini pour l\'instant.</div>';
+  }
 
   initGoalsSortable();
+
+  // Garde la vignette Overview synchronisée avec les mêmes données,
+  // qu'on soit en train d'éditer les objectifs ou pas.
+  if (typeof renderOverviewGoals === 'function') renderOverviewGoals();
 }

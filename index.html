@@ -130,12 +130,22 @@
           <button class="btn btn-green" onclick="openModal('modal-account-edit')">Edit Accounts</button>
         </div>
         
-        <div class="grid5 mb16" id="account-cards"></div>
+        <div class="grid6 mb16" id="account-cards"></div>
+
+        <div class="mb16">
+          <div class="sec-head">
+            <div class="sec-title">🎯 Goals Progress</div>
+            <div id="overview-goals-note" style="font-size:12px; color:var(--text3);"></div>
+          </div>
+          <div class="card adaptive-card">
+            <div id="overview-goals-container" class="overview-goals-grid"></div>
+          </div>
+        </div>
         
         <div class="overview-flex-layout mobile-column-layout">
           
           <div class="timeline-column">
-            <div class="sec-head"><div class="sec-title">🎯 Today's Timeline Schedule</div></div>
+            <div class="sec-head"><div class="sec-title">⏰ Today's Timeline Schedule</div></div>
             <div class="card adaptive-card">
               <div class="timeline-scroll-area" id="today-timeline-container"></div>
             </div>
