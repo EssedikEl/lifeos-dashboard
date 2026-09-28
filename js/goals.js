@@ -5,6 +5,16 @@
 
 let goalsSortableInstance = null;
 
+// Vue courante de la liste: 'active' (en cours) ou 'done' (atteints).
+// Volontairement non persisté dans state — c'est un filtre d'affichage
+// temporaire, pas une préférence à sauvegarder dans le cloud.
+let goalsViewMode = 'active';
+
+function setGoalsView(mode) {
+  goalsViewMode = mode;
+  renderGoals();
+}
+
 // Calcule la cascade de financement pour une liste de goals selon un solde
 // donné. Ne mute rien — retourne [{goal, allocated, pct}], trié par
 // priorité. Fonction PARTAGÉE: utilisée à la fois par renderGoals()
@@ -95,12 +105,23 @@ function toggleGoalDone(id) {
 // répercute dans state, puis on recalcule le remplissage (l'ordre change
 // la cascade de financement).
 function onGoalsReordered() {
+  // La liste affichée est filtrée (vue "En cours"), donc on ne renumérote
+  // que les objectifs visibles, en réutilisant leurs propres valeurs
+  // d'ordre existantes — sinon on écraserait l'ordre des objectifs masqués.
   const items = document.querySelectorAll('#goals-list .goal-item');
-  items.forEach((el, idx) => {
-    const id = parseInt(el.dataset.id, 10);
-    const g = state.savingsGoals.find(x => x.id === id);
-    if (g) g.order = idx;
+  const visibleIds = Array.from(items).map(el => parseInt(el.dataset.id, 10));
+  const visibleGoals = visibleIds
+    .map(id => state.savingsGoals.find(g => g.id === id))
+    .filter(Boolean);
+
+  const orderSlots = visibleGoals
+    .map(g => g.order || 0)
+    .sort((a, b) => a - b);
+
+  visibleGoals.forEach((g, idx) => {
+    g.order = orderSlots[idx];
   });
+
   save();
   renderGoals();
 }
@@ -131,11 +152,30 @@ function renderGoals() {
 
   const rows = getGoalsAllocation(state.savingsGoals, account ? account.balance : 0);
 
+  // Le calcul de cascade ci-dessus porte TOUJOURS sur tous les objectifs
+  // (un objectif atteint consomme réellement sa part du solde). On ne
+  // filtre qu'à l'affichage.
+  const activeRows = rows.filter(r => !r.goal.done);
+  const doneRows = rows.filter(r => r.goal.done);
+  const visibleRows = goalsViewMode === 'done' ? doneRows : activeRows;
+
+  // Mise à jour des boutons de bascule
+  const btnActive = document.getElementById('goals-view-active');
+  const btnDone = document.getElementById('goals-view-done');
+  if (btnActive) {
+    btnActive.textContent = `En cours (${activeRows.length})`;
+    btnActive.className = goalsViewMode === 'active' ? 'btn btn-sm btn-green' : 'btn btn-sm';
+  }
+  if (btnDone) {
+    btnDone.textContent = `Atteints (${doneRows.length})`;
+    btnDone.className = goalsViewMode === 'done' ? 'btn btn-sm btn-green' : 'btn btn-sm';
+  }
+
   const listEl = document.getElementById('goals-list');
   if (listEl) {
-    listEl.innerHTML = rows.map(({ goal: g, allocated, pct }) => `
+    listEl.innerHTML = visibleRows.map(({ goal: g, allocated, pct }) => `
       <div class="goal-item" data-id="${g.id}" style="display:flex; align-items:center; gap:10px; background:var(--bg3); border:1px solid var(--border); border-radius:8px; padding:12px 14px; margin-bottom:8px; ${g.done ? 'opacity:.55' : ''}">
-        <span class="goal-drag-handle" style="cursor:grab; color:var(--text3); font-size:16px; padding:0 4px; touch-action:none;">⠿</span>
+        ${g.done ? '' : '<span class="goal-drag-handle" style="cursor:grab; color:var(--text3); font-size:16px; padding:0 4px; touch-action:none;">⠿</span>'}
         <input type="checkbox" ${g.done ? 'checked' : ''} onclick="toggleGoalDone(${g.id})" style="width:18px; height:18px; cursor:pointer; flex-shrink:0;">
         <div style="flex:1; min-width:0;">
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px; gap:8px;">
@@ -149,10 +189,17 @@ function renderGoals() {
         </div>
         <button class="btn btn-sm btn-icon btn-red" onclick="deleteGoal(${g.id})">✕</button>
       </div>
-    `).join('') || '<div class="text-muted" style="font-size:13px; padding:8px 0;">Aucun objectif défini pour l\'instant.</div>';
+    `).join('') || `<div class="text-muted" style="font-size:13px; padding:8px 0;">${goalsViewMode === 'done' ? 'Aucun objectif atteint pour l\'instant.' : 'Aucun objectif en cours.'}</div>`;
   }
 
-  initGoalsSortable();
+  // Le glisser-déposer ne sert que dans la vue "En cours": l'ordre de
+  // priorité n'a plus de sens pour des objectifs déjà terminés.
+  if (goalsViewMode === 'active') {
+    initGoalsSortable();
+  } else if (goalsSortableInstance) {
+    goalsSortableInstance.destroy();
+    goalsSortableInstance = null;
+  }
 
   // Garde la vignette Overview synchronisée avec les mêmes données,
   // qu'on soit en train d'éditer les objectifs ou pas.
