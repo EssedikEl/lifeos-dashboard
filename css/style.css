@@ -532,3 +532,87 @@
     text-overflow: ellipsis;
     white-space: nowrap;
 }
+
+/* Styling de la page Candidatures */
+.platform-badge {
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  padding: 3px 8px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text2);
+}
+
+.status-select {
+  padding: 4px 8px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  border: 1px solid var(--border);
+  outline: none;
+  cursor: pointer;
+}
+
+.status-select.status-blue { background: rgba(0, 162, 255, 0.15); color: #00a2ff; border-color: rgba(0, 162, 255, 0.3); }
+.status-select.status-purple { background: rgba(157, 78, 221, 0.15); color: #b5179e; border-color: rgba(157, 78, 221, 0.3); }
+.status-select.status-amber { background: var(--amber-bg); color: var(--amber); border-color: #5a3800; }
+.status-select.status-green { background: var(--green-bg); color: var(--green); border-color: var(--green2); }
+.status-select.status-red { background: var(--red-bg); color: var(--red); border-color: var(--red2); }
+
+
+/* Conteneur global qui empile les toasts */
+#toast-container {
+  position: fixed;
+  bottom: 24px;
+  right: 24px;
+  z-index: 9999;
+  display: flex;
+  flex-direction: column-reverse; /* Empile les nouveaux toasts vers le haut */
+  gap: 10px;
+  pointer-events: none; /* Laisse passer les clics sous le conteneur */
+  max-width: 380px;
+}
+
+/* Style de chaque toast individuel */
+.toast-item {
+  pointer-events: auto;
+  background: var(--bg2, #1a1a22);
+  color: var(--text, #ffffff);
+  border: 1px solid var(--border, #2a2a35);
+  border-radius: 8px;
+  padding: 12px 16px;
+  font-size: 13px;
+  font-weight: 500;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  animation: toastSlideIn 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  transition: opacity 0.3s ease, transform 0.3s ease;
+}
+
+/* Variantes de couleurs selon le type */
+.toast-item.toast-success { border-left: 4px solid var(--green, #00d084); }
+.toast-item.toast-error   { border-left: 4px solid var(--red, #ff4d4d); }
+.toast-item.toast-info    { border-left: 4px solid var(--blue, #00a2ff); }
+.toast-item.toast-amber   { border-left: 4px solid var(--amber, #ffb700); }
+
+/* Animation lors de la disparition */
+.toast-item.toast-hiding {
+  animation: none !important;
+  opacity: 0;
+  transform: translateX(100%);
+  transition: opacity 0.3s ease, transform 0.3s ease;
+}
+
+@keyframes toastSlideIn {
+  from {
+    opacity: 0;
+    transform: translateX(100%);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}

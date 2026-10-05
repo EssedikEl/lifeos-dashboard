@@ -25,12 +25,19 @@ async function fetchPortfolioHistory() {
 function groupDataByPeriod(data, period) {
   if (period === 'day') {
     const last30Days = data.slice(-30);
+    let lastKnownUsdc = 0;
+    
     return {
       labels: last30Days.map(d => d.snapshot_date),
       highs: last30Days.map(d => parseFloat(d.crypto_worth)),
       lows: last30Days.map(d => parseFloat(d.crypto_worth_low || d.crypto_worth)),
-      // NEW: USDC wallet balance snapshot for that day
-      usdc: last30Days.map(d => parseFloat(d.usdc_balance || 0))
+      usdc: last30Days.map(d => {
+        const currentUsdc = parseFloat(d.usdc_balance);
+        if (!isNaN(currentUsdc) && currentUsdc > 0) {
+          lastKnownUsdc = currentUsdc;
+        }
+        return lastKnownUsdc;
+      })
     };
   }
 
@@ -48,13 +55,17 @@ function groupDataByPeriod(data, period) {
   const lows = labels.map(label => {
     return Math.min(...groups[label].map(d => parseFloat(d.crypto_worth_low || d.crypto_worth)));
   });
-  // NEW: USDC is a balance, not a fluctuating price — use the last known
-  // value in the period rather than a max/min, since "highest USDC balance
-  // this month" isn't a meaningful concept the way "highest BTC price" is.
+  
+  let lastKnownUsdcGroup = 0;
   const usdc = labels.map(label => {
     const entries = groups[label];
     const last = entries[entries.length - 1];
-    return parseFloat(last.usdc_balance || 0);
+    const currentUsdc = parseFloat(last.usdc_balance);
+    
+    if (!isNaN(currentUsdc) && currentUsdc > 0) {
+      lastKnownUsdcGroup = currentUsdc;
+    }
+    return lastKnownUsdcGroup;
   });
 
   return { labels, highs, lows, usdc };

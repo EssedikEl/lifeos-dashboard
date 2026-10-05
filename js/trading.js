@@ -1,5 +1,7 @@
 // js/trading.js
 
+let priceRefreshInterval = null;
+
 function getUnrealizedPnL() {
   if (!state || !state.trades) return 0;
   return state.trades
@@ -85,12 +87,6 @@ function autoFillSellInfo(){
   }
 }
 
-// ==== NEW: USDC wallet management ====
-// Buying spends USDC (debit), selling receives USDC (credit).
-// This only affects trades added/edited/deleted from now on — it does NOT
-// retroactively recalculate past trades. Set your real current balance once
-// via manageUsdcWallet(), then the system keeps it accurate going forward.
-
 function manageUsdcWallet() {
   if (!state.usdcBalance) state.usdcBalance = 0;
   const input = prompt(
@@ -109,7 +105,6 @@ function manageUsdcWallet() {
     showToast(`✅ USDC wallet updated: $${fmt(state.usdcBalance)}`, 'success');
   }
 }
-// ======================================
 
 function addTrade(){
   const side = document.getElementById('trade-side').value;
@@ -125,7 +120,6 @@ function addTrade(){
 
   const trade = {id:state.tradeCounter++,side,date,pair,amount,price,total,fees,notes};
   
-  // NEW: capture the term (defaults to 'long' if the select doesn't exist yet)
   const termEl = document.getElementById('trade-term');
   trade.term = termEl ? termEl.value : 'long';
 
@@ -135,11 +129,9 @@ function addTrade(){
     trade.linkedBuy = linkId;
     const buyTrade = state.trades.find(t => t.id === linkId);
     if(buyTrade) buyTrade.soldBy = trade.id;
-    // A sell inherits its term from the buy it's closing
     trade.term = buyTrade ? (buyTrade.term || 'long') : 'long';
   }
 
-  // NEW: update the USDC wallet based on this trade
   if (!state.usdcBalance) state.usdcBalance = 0;
   if (side === 'buy') {
     state.usdcBalance -= total;
@@ -147,8 +139,6 @@ function addTrade(){
     state.usdcBalance += total;
   }
 
-  // NEW: also track the same movement in the long/short DCA pockets,
-  // in parallel with the existing single usdcBalance above (untouched).
   if (typeof adjustTermBucket === 'function') {
     adjustTermBucket(trade.term, side === 'buy' ? -total : total);
   }
@@ -171,13 +161,11 @@ function deleteTrade(id){
   if(t && t.soldBy){ const s = state.trades.find(x => x.id === t.soldBy); if(s) delete s.linkedBuy; }
   if(t && t.linkedBuy){ const b = state.trades.find(x => x.id === t.linkedBuy); if(b) delete b.soldBy; }
 
-  // NEW: reverse this trade's effect on the USDC wallet before removing it
   if (t) {
     if (!state.usdcBalance) state.usdcBalance = 0;
     if (t.side === 'buy') state.usdcBalance += t.total;
     else if (t.side === 'sell') state.usdcBalance -= t.total;
 
-    // NEW: same reversal in the long/short pockets
     if (typeof adjustTermBucket === 'function') {
       adjustTermBucket(t.term || 'long', t.side === 'buy' ? t.total : -t.total);
     }
@@ -220,7 +208,6 @@ function saveTradeEdit() {
   const t = state.trades.find(x => x.id == tradeId);
   if (!t) return;
 
-  // NEW: snapshot old values so we can reverse their effect on the USDC wallet
   const oldTotal = t.total;
   const oldSide = t.side;
 
@@ -232,7 +219,6 @@ function saveTradeEdit() {
   t.total = parseFloat(document.getElementById('edit-trade-total').value);
   t.notes = document.getElementById('edit-trade-notes').value.trim();
 
-  // NEW: undo the old trade's wallet effect, then apply the new one
   if (!state.usdcBalance) state.usdcBalance = 0;
   if (oldSide === 'buy') state.usdcBalance += oldTotal;
   else if (oldSide === 'sell') state.usdcBalance -= oldTotal;
@@ -240,7 +226,6 @@ function saveTradeEdit() {
   if (t.side === 'buy') state.usdcBalance -= t.total;
   else if (t.side === 'sell') state.usdcBalance += t.total;
 
-  // NEW: same undo/reapply in the long/short pockets (term doesn't change here)
   if (typeof adjustTermBucket === 'function') {
     const term = t.term || 'long';
     adjustTermBucket(term, oldSide === 'buy' ? oldTotal : -oldTotal);
@@ -439,9 +424,6 @@ function renderTrades() {
   renderDcaAdvice(allOpens);
   if (typeof renderDcaAdvisor === 'function') renderDcaAdvisor();
 
-  // ==========================================
-  // SECTION FILTRES POUR LE TABLEAU (NOUVEAU)
-  // ==========================================
   const pairFilterEl = document.getElementById('filter-trade-pair');
   if (pairFilterEl) {
     const uniquePairs = [...new Set(allOpens.map(t => t.pair))].sort();
@@ -460,9 +442,6 @@ function renderTrades() {
   if (startF) filteredOpens = filteredOpens.filter(t => t.date >= startF);
   if (endF) filteredOpens = filteredOpens.filter(t => t.date <= endF);
 
-  // ==========================================
-  // RENDU DU TABLEAU OPEN POSITIONS
-  // ==========================================
   const opEl = document.getElementById('open-positions');
   if (opEl) {
     let html = filteredOpens.map(t => {
@@ -537,9 +516,6 @@ function renderTrades() {
     opEl.innerHTML = html || '<tr><td colspan="12" style="text-align:center;padding:20px;color:var(--text3)">No open positions match the filters.</td></tr>';
   }
 
-  // ==========================================
-  // RENDU DU TABLEAU CLOSED TRADES (Inchangé)
-  // ==========================================
   const clEl = document.getElementById('closed-trades');
   if(clEl) {
     const closedT = state.trades.filter(t => t.side === 'sell' && t.linkedBuy);
@@ -583,16 +559,29 @@ async function fetchPrice(pair) {
   } catch (e) { return null; }
 }
 
+// ==========================================
+// TRADING REFRESH TIMER LOGIC
+// ==========================================
+
+let refreshTimerInterval = null;
+let secondsLeft = 60;
+
+function updateTimerDisplay() {
+  const el = document.getElementById('refresh-timer');
+  if (el) {
+    const formatted = secondsLeft < 10 ? `0${secondsLeft}` : secondsLeft;
+    el.textContent = `00:00:${formatted}`;
+  }
+}
+
 async function refreshPrices() {
+  secondsLeft = 60;
+  updateTimerDisplay();
+
   const pairs = [...new Set(state.trades.filter(t => t.side === 'buy' && !t.soldBy).map(t => t.pair))];
   
-  if (pairs.length === 0) {
-    console.log("No open positions to refresh.");
-    return;
-  }
+  if (pairs.length === 0) return;
 
-  console.log(`🔄 Fetching prices for ${pairs.length} pairs in parallel...`);
-  
   await Promise.all(pairs.map(async (pair) => {
     try {
       const price = await fetchPrice(pair);
@@ -604,13 +593,33 @@ async function refreshPrices() {
 
   if (typeof renderTrades === 'function') renderTrades();
   if (typeof renderOverview === 'function') renderOverview();
-
-  // NEW: update today's portfolio_history snapshot (crypto high/low + USDC)
   if (typeof snapshotPortfolioHistory === 'function') snapshotPortfolioHistory();
-
   if (typeof initPortfolioChart === 'function') initPortfolioChart();
   
   if (typeof showToast === 'function') {
     showToast(`✅ Prices refreshed for ${pairs.length} pairs`, "success");
+  }
+}
+
+function startRefreshTimer() {
+  stopRefreshTimer();
+
+  secondsLeft = 60;
+  updateTimerDisplay();
+
+  refreshTimerInterval = setInterval(() => {
+    secondsLeft--;
+    updateTimerDisplay();
+
+    if (secondsLeft <= 0) {
+      refreshPrices();
+    }
+  }, 1000);
+}
+
+function stopRefreshTimer() {
+  if (refreshTimerInterval) {
+    clearInterval(refreshTimerInterval);
+    refreshTimerInterval = null;
   }
 }

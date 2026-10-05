@@ -24,15 +24,32 @@ function getCurrentMonthKey() {
   return new Date().toISOString().slice(0, 7);
 }
 
-function showToast(message, type = 'info') {
+function showToast(message, type = 'info', duration = 3500) {
+  let container = document.getElementById('toast-container');
+  if (!container) {
+    container = document.createElement('div');
+    container.id = 'toast-container';
+    document.body.appendChild(container);
+  }
+
   const toast = document.createElement('div');
-  toast.className = `toast toast-${type}`;
+  toast.className = `toast-item toast-${type}`;
   toast.textContent = message;
-  document.body.appendChild(toast);
+
+  container.appendChild(toast);
+
+  // Programmation de la disparition
   setTimeout(() => {
-    toast.style.animation = 'slideIn 0.3s ease reverse';
-    setTimeout(() => toast.remove(), 300);
-  }, 3500);
+    toast.classList.add('toast-hiding');
+    
+    // Supprime l'élément du DOM 300ms après l'ajout de la classe (durée de l'animation)
+    setTimeout(() => {
+      toast.remove();
+      if (container && container.children.length === 0) {
+        container.remove();
+      }
+    }, 300);
+  }, duration);
 }
 
 function showSpinner() {
@@ -97,6 +114,7 @@ function renderAll() {
     if (typeof renderInventories === 'function') renderInventories();
     if (typeof renderTasks === 'function') renderTasks();
     if (typeof renderOverviewGoals === 'function') renderOverviewGoals();
+    if (typeof renderCandidatures === 'function') renderCandidatures();
   }, 50);
 }
 
@@ -182,44 +200,18 @@ async function bootstrapApplication() {
   if (document.getElementById('trade-date')) document.getElementById('trade-date').value = todayIso;
   if (document.getElementById('inv-date')) document.getElementById('inv-date').value = todayIso; 
   if (document.getElementById('todo-date')) document.getElementById('todo-date').value = todayIso; 
-  if (document.getElementById('bday-date')) document.getElementById('bday-date').value = todayIso; 
+  if (document.getElementById('bday-date')) document.getElementById('bday-date').value = todayIso;
+  if (document.getElementById('cand-date')) document.getElementById('cand-date').value = todayIso; 
   
   if (typeof refreshPrices === 'function') {
-      // 1. Premier rafraîchissement au lancement
-      setTimeout(refreshPrices, 500);
-      
-      let timeLeft = 60;
-      const timerElement = document.getElementById('refresh-timer');
-      const refreshButton = document.getElementById('refresh-btn');
-
-      // Fonction pour mettre à jour l'affichage du texte
-      function updateTimerDisplay() {
-        if (timerElement) {
-          timerElement.textContent = `00:00:${timeLeft}`;
-        }
-      }
-
-      // 2. Boucle de 1 seconde pour le compte à rebours visuel
-      setInterval(() => {
-        timeLeft--;
-        
-        if (timeLeft <= 0) {
-          timeLeft = 60; // Réinitialisation du compteur
-          console.log("🔄 Auto-refresh des prix en cours...");
-          refreshPrices();
-        }
-        
-        updateTimerDisplay();
-      }, 1000);
-
-      // 3. Si l'utilisateur clique manuellement, on remet le compteur à 60 secondes
-      if (refreshButton) {
-        refreshButton.addEventListener('click', () => {
-          timeLeft = 60;
-          updateTimerDisplay();
-        });
-      }
+    // 1. Premier rafraîchissement au lancement
+    setTimeout(refreshPrices, 500);
+    
+    // 2. Démarrage de la boucle unique gérée dans trading.js
+    if (typeof startRefreshTimer === 'function') {
+      startRefreshTimer();
     }
+  }
 
   let currentDayCheck = new Date().getDate();
   setInterval(() => {
@@ -319,4 +311,3 @@ function clearTradeFilters() {
 
   if (typeof renderTrades === 'function') renderTrades();
 }
-

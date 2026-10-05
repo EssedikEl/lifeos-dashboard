@@ -103,16 +103,15 @@
     <div class="nav-tab" onclick="showPage('trading')">Trading</div>
     <div class="nav-tab" onclick="showPage('inventories')">RGIS Inventories</div>
     <div class="nav-tab" onclick="showPage('tasks')">Tasks & Events</div>
+    <div class="nav-tab" onclick="showPage('candidatures')">Candidatures</div>
     
     <div class="dropdown-container">
       <button class="btn btn-sm" style="background: var(--bg3); border: 1px solid var(--border);" onclick="toggleSysMenu(event)">
         ⚙️ System ▾
       </button>
       <div id="sys-menu" class="dropdown-menu">
-        <button class="dropdown-item" style="color: var(--amber);" onclick="load()">🔄 Pull Cloud Data</button>
-        <button class="dropdown-item" style="color: #4d9fff;" onclick="openNotionSettings()">⚙️ Notion Sync</button>
-        <button class="dropdown-item" onclick="exportToJSON()">📥 Export Backup</button>
-        <button class="dropdown-item" onclick="importFromJSON()">📤 Import Backup</button>
+        <button class="dropdown-item" onclick="load()">🔄 Pull Cloud Data</button>
+        <button class="dropdown-item" onclick="generateMonthlyReport()">📊 Generate a monthly report</button>
         <button class="dropdown-item" style="color: var(--red);" onclick="signOutLifeOS()">🚪 Sign Out</button>
       </div>
     </div>
@@ -647,9 +646,111 @@
       </div>
     </div>
 
+    <div id="page-candidatures" class="page">
+      <div class="flex gap16 mb16 trading-layout" style="align-items:flex-start; flex-wrap:wrap">
+        <div style="flex:1; min-width:280px">
+
+          <div class="sec-head"><div class="sec-title">🔗 Ajout automatique via lien</div></div>
+          <div class="card mb16">
+            <div class="form-row">
+              <div class="form-group">
+                <div class="form-label">Lien de l'offre</div>
+                <input type="text" id="cand-url" placeholder="https://...">
+              </div>
+            </div>
+            <button class="btn btn-blue w100 mt8" id="cand-extract-btn" onclick="extractJobOffer()">Extraire les infos</button>
+            <div id="cand-extract-status" style="font-size:12px; color:var(--text3); margin-top:8px;"></div>
+          </div>
+
+          <div class="sec-head"><div class="sec-title">✏️ Ajouter une candidature</div></div>
+          <div class="card">
+            <div class="form-row cols2">
+              <div class="form-group">
+                <div class="form-label">Poste</div>
+                <input type="text" id="cand-position" placeholder="ex: Data Engineer">
+              </div>
+              <div class="form-group">
+                <div class="form-label">Entreprise</div>
+                <input type="text" id="cand-company" placeholder="ex: Acme Corp">
+              </div>
+            </div>
+            <div class="form-row cols2">
+              <div class="form-group">
+                <div class="form-label">Plateforme</div>
+                <input type="text" id="cand-platform" placeholder="ex: LinkedIn, Indeed...">
+              </div>
+              <div class="form-group">
+                <div class="form-label">Date</div>
+                <input type="date" id="cand-date">
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <div class="form-label">Statut</div>
+                <select id="cand-status">
+                  <option value="Envoyée">Envoyée</option>
+                  <option value="Relance">Relance effectuée</option>
+                  <option value="Entretien">Entretien</option>
+                  <option value="Test technique">Test technique</option>
+                  <option value="Offre">Offre reçue</option>
+                  <option value="Refusée">Refusée</option>
+                  <option value="Retirée">Retirée</option>
+                </select>
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <div class="form-label">Notes (optionnel)</div>
+                <input type="text" id="cand-notes" placeholder="contact, salaire visé, remarques...">
+              </div>
+            </div>
+            <button class="btn btn-green w100 mt8" onclick="addCandidature()">+ Ajouter la candidature</button>
+          </div>
+        </div>
+
+        <div style="flex:2; min-width:300px">
+          <div class="sec-head" style="flex-wrap:wrap; gap:10px;">
+            <div class="sec-title">📋 Suivi des candidatures</div>
+            <div class="flex gap8" id="cand-status-filter-row"></div>
+          </div>
+          <div class="grid4 mb16" id="cand-stats"></div>
+          <div class="card">
+            <div class="tbl-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Date</th>
+                    <th>Poste</th>
+                    <th>Entreprise</th>
+                    <th>Plateforme</th>
+                    <th>Statut</th>
+                    <th style="width:40px;">Lien</th>
+                    <th style="width:40px;"></th>
+                  </tr>
+                </thead>
+                <tbody id="candidatures-list"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
     </div>
     
+    <div id="ai-float-bar" style="position:fixed; bottom:16px; left:50%; transform:translateX(-50%); width:min(92vw, 520px); background:var(--bg2); border:1px solid var(--border2); border-radius:30px; padding:8px 8px 8px 18px; display:flex; align-items:center; gap:8px; box-shadow:0 8px 24px rgba(0,0,0,.4); z-index:500;">
+      <span style="font-size:16px;">🤖</span>
+      <input type="text" id="ai-input" placeholder="ex: j'ai payé 20€ de courses..." style="flex:1; border:none; background:transparent; padding:8px 0;" onkeydown="if(event.key==='Enter') sendAiCommand()">
+      <button class="btn btn-green btn-sm" id="ai-send-btn" onclick="sendAiCommand()" style="border-radius:20px; flex-shrink:0;">Envoyer</button>
+    </div>
 
+  </div>
+
+  <div class="modal-overlay" id="modal-ai-confirm">
+    <div class="modal">
+      <div class="modal-title">🤖 Confirmer l'action <button class="modal-close" onclick="closeModal('modal-ai-confirm')">✕</button></div>
+      <div id="ai-confirm-content"></div>
+    </div>
   </div>
 
   <div class="modal-overlay" id="modal-account-edit">
@@ -743,59 +844,72 @@
     </div>
 
   <div class="modal-overlay" id="modal-notion-settings">
-  <div class="modal">
-    <div class="modal-title">
-      Notion Integration Settings
-      <button class="modal-close" onclick="closeModal('modal-notion-settings')">✕</button>
-    </div>
-
-    <div style="background: var(--blue-bg); border: 1px solid var(--blue); border-radius: 8px; padding: 12px 16px; margin-bottom: 20px; font-size: 12px; line-height: 1.6;">
-      <strong style="color: var(--blue);">📋 Setup Instructions:</strong><br>
-      1. Go to <a href="https://www.notion.so/my-integrations" target="_blank" style="color: var(--blue); text-decoration: underline;">notion.so/my-integrations</a><br>
-      2. Click "New integration" → Give it a name (e.g., "LifeOS Sync")<br>
-      3. Copy the "Internal Integration Token" → Paste below<br>
-      4. Open Notion → Create a database with these columns:<br>
-      &nbsp;&nbsp;&nbsp;<code style="background: var(--bg3); padding: 2px 6px; border-radius: 3px;">Name, Type, Date, Time, Category, Status, LifeOS_ID</code><br>
-      5. Click "..." → "Add connections" → Select your integration<br>
-      6. Copy database ID from URL (32-char code) → Paste below
-    </div>
-
-    <div class="form-row">
-      <div class="form-group">
-        <div class="form-label">Notion API Key (Integration Token)</div>
-        <input type="password" id="notion-api-key" placeholder="secret_xxxxxxxxxxxxxxxxxxxxx">
+    <div class="modal">
+      <div class="modal-title">
+        Notion Integration Settings
+        <button class="modal-close" onclick="closeModal('modal-notion-settings')">✕</button>
       </div>
-    </div>
 
-    <div class="form-row">
-      <div class="form-group">
-        <div class="form-label">Database ID (from Notion URL)</div>
-        <input type="text" id="notion-db-id" placeholder="32-character database ID">
+      <div style="background: var(--blue-bg); border: 1px solid var(--blue); border-radius: 8px; padding: 12px 16px; margin-bottom: 20px; font-size: 12px; line-height: 1.6;">
+        <strong style="color: var(--blue);">📋 Setup Instructions:</strong><br>
+        1. Go to <a href="https://www.notion.so/my-integrations" target="_blank" style="color: var(--blue); text-decoration: underline;">notion.so/my-integrations</a><br>
+        2. Click "New integration" → Give it a name (e.g., "LifeOS Sync")<br>
+        3. Copy the "Internal Integration Token" → Paste below<br>
+        4. Open Notion → Create a database with these columns:<br>
+        &nbsp;&nbsp;&nbsp;<code style="background: var(--bg3); padding: 2px 6px; border-radius: 3px;">Name, Type, Date, Time, Category, Status, LifeOS_ID</code><br>
+        5. Click "..." → "Add connections" → Select your integration<br>
+        6. Copy database ID from URL (32-char code) → Paste below
       </div>
-    </div>
 
-    <div style="display: flex; gap: 8px; margin-top: 16px;">
-      <button class="btn btn-green w100" onclick="saveNotionSettings()">💾 Save Settings</button>
-      <button class="btn w100" onclick="testNotionConnection()">🔌 Test Connection</button>
-    </div>
+      <div class="form-row">
+        <div class="form-group">
+          <div class="form-label">Notion API Key (Integration Token)</div>
+          <input type="password" id="notion-api-key" placeholder="secret_xxxxxxxxxxxxxxxxxxxxx">
+        </div>
+      </div>
 
-    <hr>
+      <div class="form-row">
+        <div class="form-group">
+          <div class="form-label">Database ID (from Notion URL)</div>
+          <input type="text" id="notion-db-id" placeholder="32-character database ID">
+        </div>
+      </div>
 
-    <div style="font-size: 11px; color: var(--text3); margin-bottom: 8px;">
-      Last sync: <span id="last-sync-time" style="color: var(--text2)">Never</span>
-    </div>
+      <div style="display: flex; gap: 8px; margin-top: 16px;">
+        <button class="btn btn-green w100" onclick="saveNotionSettings()">💾 Save Settings</button>
+        <button class="btn w100" onclick="testNotionConnection()">🔌 Test Connection</button>
+      </div>
 
-    <div style="display: flex; gap: 8px;">
-      <button class="btn btn-sm btn-green" onclick="syncToNotion()">⬆️ Push to Notion</button>
-      <button class="btn btn-sm btn-blue" onclick="syncFromNotion()">⬇️ Pull from Notion</button>
-      <button class="btn btn-sm btn-red" onclick="clearNotionDatabase()">🗑️ Clear Notion</button>
-    </div>
+      <hr>
 
-    <div style="margin-top: 16px; padding: 12px; background: var(--bg3); border-radius: 6px; font-size: 11px; color: var(--text2);">
-      <strong>Auto-Sync:</strong> Once configured, LifeOS will automatically sync to Notion every 30 minutes when the app is open.
+      <div style="font-size: 11px; color: var(--text3); margin-bottom: 8px;">
+        Last sync: <span id="last-sync-time" style="color: var(--text2)">Never</span>
+      </div>
+
+      <div style="display: flex; gap: 8px;">
+        <button class="btn btn-sm btn-green" onclick="syncToNotion()">⬆️ Push to Notion</button>
+        <button class="btn btn-sm btn-blue" onclick="syncFromNotion()">⬇️ Pull from Notion</button>
+        <button class="btn btn-sm btn-red" onclick="clearNotionDatabase()">🗑️ Clear Notion</button>
+      </div>
+
+      <div style="margin-top: 16px; padding: 12px; background: var(--bg3); border-radius: 6px; font-size: 11px; color: var(--text2);">
+        <strong>Auto-Sync:</strong> Once configured, LifeOS will automatically sync to Notion every 30 minutes when the app is open.
+      </div>
     </div>
   </div>
-</div>
+
+  <!-- Modal Bilan Mensuel Intelligent -->
+  <div class="modal-overlay" id="modal-monthly-report">
+    <div class="modal" style="max-width: 680px;">
+      <div class="modal-title">
+        📊 Bilan Mensuel Intelligent
+        <button class="modal-close" onclick="closeModal('modal-monthly-report')">✕</button>
+      </div>
+      <div id="monthly-report-content">
+        <div class="text-muted" style="text-align:center; padding: 20px;">Chargement de l'analyse...</div>
+      </div>
+    </div>
+  </div>
 
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -814,5 +928,8 @@
   <script src="js/dca_chart.js"></script>
   <script src="js/dca.js"></script>
   <script src="js/portfolio_chart.js"></script>
+  <script src="js/candidatures.js"></script>
+  <script src="js/ai-assistant.js"></script>
+  <script src="js/monthly_report.js"></script>
 </body>
 </html>
