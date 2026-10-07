@@ -6,8 +6,6 @@ const SUPABASE_URL = "https://oguqqjxsejcqgavcokkk.supabase.co";
 const SUPABASE_KEY = "sb_publishable_wZ7vl-OIv0jvFb2Qguat_g_13MDdVdV";
 const USER_INSTANCE_ID = "main_user";
 
-// Still used directly by portfolio_chart.js for the (not-yet-locked-down)
-// portfolio_history table. Left in place on purpose.
 const supabaseHeaders = {
   "apikey": SUPABASE_KEY,
   "Authorization": `Bearer ${SUPABASE_KEY}`,
@@ -15,12 +13,7 @@ const supabaseHeaders = {
   "Prefer": "return=minimal"
 };
 
-// load()/save() now go through window.sbClient (created in auth.js), which
-// automatically attaches the logged-in user's session JWT. RLS policy
-// (auth.uid() = user_id) is what actually enforces access now — no more
-// static token needed for this table.
-
-async function load() {
+async function load(isManual = false) {
   if (typeof showSpinner === 'function') showSpinner();
   console.log("Fetching app state from Supabase Cloud...");
 
@@ -72,10 +65,16 @@ async function load() {
       console.log("✅ Le Cloud est à jour.");
       state = cloudState;
       localStorage.setItem(KEY, JSON.stringify(state));
+      if (isManual && typeof showToast === 'function') {
+        showToast("✅ Données synchronisées depuis le Cloud", "success");
+      }
     }
   } else if (cloudState) {
     state = cloudState;
     localStorage.setItem(KEY, JSON.stringify(state));
+    if (isManual && typeof showToast === 'function') {
+      showToast("✅ Données chargées depuis le Cloud", "success");
+    }
   } else if (localState) {
     state = localState;
     save();
