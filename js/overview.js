@@ -52,81 +52,101 @@ function renderAccountCards() {
   `;
 }
 
-function renderTodayTimeline(today) {
+async function renderTodayTimeline(today) {
   const container = document.getElementById('today-timeline-container');
   if (!container) return;
 
   const todayIso = getLocalDateString(today);
   const currentDayNum = today.getDate();
-  let timelineHtml = [];
+  let timelineItems = [];
 
+  // 1. Missions RGIS
   if (state.inventories) {
     state.inventories.filter(i => i.date === todayIso && !i.done).forEach(i => {
-      timelineHtml.push(`
-        <div class="today-item" style="border-left: 3px solid var(--amber)">
-          <div>
-            <span class="badge badge-amber">RGIS Mission</span>
-            <div style="font-weight:600; margin-top:6px; color:var(--text);">${i.store}</div>
+      timelineItems.push({
+        time: i.time || '—',
+        html: `
+          <div class="today-item" style="border-left: 3px solid var(--amber)">
+            <div>
+              <span class="badge badge-amber">RGIS Mission</span>
+              <div style="font-weight:600; margin-top:6px; color:var(--text);">${i.store}</div>
+            </div>
+            <div style="font-family:var(--font-mono); font-size:12px; color:var(--text2)">${i.time}</div>
           </div>
-          <div style="font-family:var(--font-mono); font-size:12px; color:var(--text2)">${i.time}</div>
-        </div>
-      `);
+        `
+      });
     });
   }
 
+  // 2. Tâches et Réunions (Todos)
   if (state.todos) {
     state.todos.filter(t => t.date === todayIso && !t.done).forEach(t => {
       const isMeeting = t.type === 'Meeting';
       const borderBorder = isMeeting ? 'var(--purple)' : 'var(--blue)';
       const badgeStyle = isMeeting ? 'background:#1f0030; color:#d8b4fe; border:1px solid #a78bfa' : 'background:var(--blue-bg); color:var(--blue); border:1px solid #1a4a80';
       
-      timelineHtml.push(`
-        <div class="today-item" style="border-left: 3px solid ${borderBorder}">
-          <div>
-            <span class="badge" style="${badgeStyle}">${t.type}</span>
-            <div style="font-weight:600; margin-top:4px; color:var(--text);">${t.title}</div>
+      timelineItems.push({
+        time: t.time || '—',
+        html: `
+          <div class="today-item" style="border-left: 3px solid ${borderBorder}">
+            <div>
+              <span class="badge" style="${badgeStyle}">${t.type}</span>
+              <div style="font-weight:600; margin-top:4px; color:var(--text);">${t.title}</div>
+            </div>
+            <div style="font-family:var(--font-mono); font-size:12px; color:var(--text2)">${t.time || '—'}</div>
           </div>
-          <div style="font-family:var(--font-mono); font-size:12px; color:var(--text2)">${t.time || '—'}</div>
-        </div>
-      `);
+        `
+      });
     });
   }
 
+  // 3. Abonnements
   if (state.subscriptions) {
     const monthKey = getCurrentMonthKey();
     const checkedPaid = state.paidSubs?.[monthKey] || [];
     
     state.subscriptions.filter(s => s.active && s.renewalDay === currentDayNum && !checkedPaid.includes(s.id)).forEach(s => {
-      timelineHtml.push(`
-        <div class="today-item" style="border-left: 3px solid var(--red)">
-          <div>
-            <span class="badge badge-red">Subscription</span>
-            <div style="font-weight:600; margin-top:4px; color:var(--text);">${s.name}</div>
+      timelineItems.push({
+        time: '00:00',
+        html: `
+          <div class="today-item" style="border-left: 3px solid var(--red)">
+            <div>
+              <span class="badge badge-red">Subscription</span>
+              <div style="font-weight:600; margin-top:4px; color:var(--text);">${s.name}</div>
+            </div>
+            <div style="font-family:var(--font-mono); font-size:12px; color:var(--red); font-weight:600;">-${fmt(s.amount)} €</div>
           </div>
-          <div style="font-family:var(--font-mono); font-size:12px; color:var(--red); font-weight:600;">-${fmt(s.amount)} €</div>
-        </div>
-      `);
+        `
+      });
     });
   }
 
+  // 4. Anniversaires
   if (state.birthdays) {
     state.birthdays.forEach(b => {
       const bDate = new Date(b.date);
       if (bDate.getDate() === currentDayNum && bDate.getMonth() === today.getMonth()) {
-        timelineHtml.push(`
-          <div class="today-item" style="border-left: 3px solid var(--purple)">
-            <div>
-              <span class="badge" style="background:#1f0030; color:#d8b4fe; border:1px solid #a78bfa">🎂 Birthday</span>
-              <div style="font-weight:600; margin-top:4px; color:var(--text);">${b.name}'s Birthday !</div>
+        timelineItems.push({
+          time: '00:00',
+          html: `
+            <div class="today-item" style="border-left: 3px solid var(--purple)">
+              <div>
+                <span class="badge" style="background:#1f0030; color:#d8b4fe; border:1px solid #a78bfa">🎂 Birthday</span>
+                <div style="font-weight:600; margin-top:4px; color:var(--text);">${b.name}'s Birthday !</div>
+              </div>
+              <div style="font-size:18px;">🎉</div>
             </div>
-            <div style="font-size:18px;">🎉</div>
-          </div>
-        `);
+          `
+        });
       }
     });
   }
 
-  container.innerHTML = timelineHtml.join('') || `<div class="today-empty">☕ Nothing scheduled for today.</div>`;
+  // 5. Récupération et fusion automatique des matchs de football
+  timelineItems = await fetchAndMergeFootballMatches(timelineItems);
+
+  // Rendu final dans le conteneur
+  container.innerHTML = timelineItems.map(item => item.html).join('') || `<div class="today-empty">☕ Nothing scheduled for today.</div>`;
 }
 
 function toggleAgendaViewMode() {
@@ -356,4 +376,48 @@ function renderOverviewGoals() {
 
   const noteEl = document.getElementById('overview-goals-note');
   if (noteEl) noteEl.textContent = noteParts.join(' · ');
+}
+
+async function fetchAndMergeFootballMatches(existingTimelineItems) {
+  try {
+    const { data, error } = await window.sbClient.functions.invoke('fetch-matches');
+    if (error || !data || !Array.isArray(data)) return existingTimelineItems;
+
+    const matchItems = data.map(m => {
+      const matchTime = m.time || '—';
+      const title = m.title || '⚽ Match de football';
+      const competition = m.competition || 'Compétition';
+      
+      const isHighlight = title.toLowerCase().includes('real madrid') || title.toLowerCase().includes('barcelona');
+
+      const itemStyle = isHighlight 
+        ? 'border-left: 3px solid var(--amber); background: rgba(255,184,0,0.08);' 
+        : 'border-left: 3px solid var(--blue);';
+
+      const badgeClass = isHighlight ? 'badge-amber' : 'badge-blue';
+
+      return {
+        time: matchTime,
+        html: `
+          <div class="today-item" style="${itemStyle}">
+            <div>
+              <span class="badge ${badgeClass}" style="font-size:10px;">FOOT</span>
+              <div style="font-weight:600; margin-top:4px; color:var(--text);">${title}</div>
+              <div style="font-size:11px; color:var(--text3);">${competition}</div>
+            </div>
+            <div style="font-family:var(--font-mono); font-size:12px; color:var(--text2)">${matchTime}</div>
+          </div>
+        `
+      };
+    });
+
+    const combined = [...existingTimelineItems, ...matchItems].sort((a, b) => {
+      return (a.time || '00:00').localeCompare(b.time || '00:00');
+    });
+
+    return combined;
+  } catch (e) {
+    console.error("Impossible de charger les matchs de foot:", e);
+    return existingTimelineItems;
+  }
 }
