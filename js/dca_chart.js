@@ -4,6 +4,7 @@ function renderDcaTimelineChart() {
   const selector = document.getElementById('dca-chart-pair');
   const canvas = document.getElementById('dcaTimelineChart');
   if (!selector || !canvas) return;
+  const CT = chartTheme();
 
   // 1. Filtrer les achats non clôturés
   const openTrades = state.trades.filter(t => t.side === 'buy' && !t.soldBy);
@@ -51,14 +52,14 @@ function renderDcaTimelineChart() {
       diffPct: diffPct,
       tradeId: t.id,
       term: term,
-      pointColor: isProfit ? '#00d084' : '#ff4d4d'
+      pointColor: isProfit ? CT.green : CT.red
     };
   });
 
   // Même forme (cercle) pour les deux termes — la seule différence est un
   // anneau bleu marqué autour des positions court terme.
   const pointStyles = scatterPoints.map(() => 'circle');
-  const pointBorderColors = scatterPoints.map(p => p.term === 'short' ? '#ffffff' : p.pointColor);
+  const pointBorderColors = scatterPoints.map(p => p.term === 'short' ? CT.text : p.pointColor);
   const pointBorderWidths = scatterPoints.map(p => p.term === 'short' ? 3 : 1);
 
   const ctx = canvas.getContext('2d');
@@ -83,7 +84,7 @@ function renderDcaTimelineChart() {
         {
           label: `Prix Actuel ($${livePrice})`,
           data: Array(scatterPoints.length).fill(livePrice),
-          borderColor: '#f59e0b', // Orange
+          borderColor: CT.accent,
           borderDash: [5, 5],
           borderWidth: 2,
           pointRadius: 0,
@@ -93,7 +94,7 @@ function renderDcaTimelineChart() {
         {
           label: `Mon PRU ($${pru.toFixed(2)})`,
           data: Array(scatterPoints.length).fill(pru),
-          borderColor: '#10b981', // Vert
+          borderColor: CT.amber,
           borderDash: [3, 3],
           borderWidth: 2,
           pointRadius: 0,
@@ -109,7 +110,7 @@ function renderDcaTimelineChart() {
         legend: {
           labels: {
             usePointStyle: true, // Active la distinction de style par dataset
-            color: '#aaa',
+            color: CT.text2,
             font: { size: 12 }
           }
         },
@@ -129,12 +130,12 @@ function renderDcaTimelineChart() {
       },
       scales: {
         y: {
-          grid: { color: 'rgba(255, 255, 255, 0.05)' },
-          ticks: { color: '#888' }
+          grid: { color: CT.grid },
+          ticks: { color: CT.text3 }
         },
         x: {
-          grid: { color: 'rgba(255, 255, 255, 0.02)' },
-          ticks: { color: '#888' }
+          grid: { display: false },
+          ticks: { color: CT.text3 }
         }
       }
     }

@@ -1,4 +1,6 @@
 // js/app.js
+let activePageId = 'overview';
+let renderTimeout
 
 function getLocalDateString(date = new Date()) {
   const offset = date.getTimezoneOffset();
@@ -21,7 +23,7 @@ function escapeHtml(str) {
 }
 
 function getCurrentMonthKey() {
-  return new Date().toISOString().slice(0, 7);
+  return getLocalDateString().slice(0, 7);
 }
 
 function showToast(message, type = 'info', duration = 3500) {
@@ -67,15 +69,14 @@ function hideSpinner() {
 }
 
 function showPage(pageId) {
+  // 1. Save the active page
+  activePageId = pageId;
+
   // Hide all pages & update tab active states
   document.querySelectorAll('.page').forEach(page => page.style.display = 'none');
   document.querySelectorAll('.nav-tab').forEach(tab => tab.classList.remove('active'));
 
-  // The Overview tab's underlying section kept its original id "main",
-  // not "overview" — this mapping is required or getElementById returns
-  // null and nothing gets shown (the blank-page bug).
-  let actualId = pageId;
-  if (pageId === 'overview') actualId = 'main';
+  let actualId = pageId === 'overview' ? 'main' : pageId;
 
   const selectedPage = document.getElementById(`page-${actualId}`);
   if (selectedPage) {
@@ -85,9 +86,43 @@ function showPage(pageId) {
   const targetTab = document.querySelector(`.nav-tab[onclick*="${pageId}"]`);
   if (targetTab) targetTab.classList.add('active');
 
-  if (typeof renderAll === 'function') {
-    renderAll();
-  }
+  // 2. Only render the active page
+  renderActivePage();
+}
+
+function renderActivePage() {
+  clearTimeout(renderTimeout);
+  renderTimeout = setTimeout(() => {
+    console.log(`🔄 Refreshing active page: ${activePageId}`);
+    
+    if (typeof renderOverviewGoals === 'function') renderOverviewGoals();
+
+    switch (activePageId) {
+      case 'overview':
+        if (typeof renderOverview === 'function') renderOverview();
+        break;
+      case 'life':
+        if (typeof renderLife === 'function') renderLife();
+        break;
+      case 'trading':
+        if (typeof renderTrades === 'function') renderTrades();
+        // ADD THIS LINE:
+        if (typeof initPortfolioChart === 'function') initPortfolioChart();
+        break;
+      case 'inventories':
+        if (typeof renderInventories === 'function') renderInventories();
+        break;
+      case 'tasks':
+        if (typeof renderTasks === 'function') renderTasks();
+        break;
+      case 'candidatures':
+        if (typeof renderCandidatures === 'function') renderCandidatures();
+        break;
+      case 'acurast':
+        if (typeof renderAcurast === 'function') renderAcurast();
+        break;
+    }
+  }, 50);
 }
 
 function openModal(id) {
@@ -103,11 +138,10 @@ function closeModal(id) {
   if (modal) modal.classList.remove('open');
 }
 
-let renderTimeout;
 function renderAll() {
   clearTimeout(renderTimeout);
   renderTimeout = setTimeout(() => {
-    console.log("🔄 Rafraîchissement global de l'interface...");
+    console.log("🔄 Initial Global Refresh...");
     if (typeof renderOverview === 'function') renderOverview();
     if (typeof renderLife === 'function') renderLife();
     if (typeof renderTrades === 'function') renderTrades();
@@ -115,6 +149,7 @@ function renderAll() {
     if (typeof renderTasks === 'function') renderTasks();
     if (typeof renderOverviewGoals === 'function') renderOverviewGoals();
     if (typeof renderCandidatures === 'function') renderCandidatures();
+    if (typeof renderAcurast === 'function') renderAcurast();
   }, 50);
 }
 
@@ -230,53 +265,6 @@ async function bootstrapApplication() {
       if (typeof renderAll === 'function') renderAll(); 
     }
   }, 60000);
-}
-
-document.addEventListener('DOMContentLoaded', bootstrapApplication);
-
-function exportToJSON() {
-  const timestamp = new Date().toISOString().slice(0, 10);
-  const blob = new Blob([JSON.stringify(state, null, 2)], {type: 'application/json'});
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `lifeos-backup-${timestamp}.json`;
-  a.click();
-  URL.revokeObjectURL(url);
-  if (typeof showToast === 'function') {
-    showToast("✅ Data exported successfully", "success");
-  }
-}
-
-function importFromJSON() {
-  const input = document.createElement('input');
-  input.type = 'file';
-  input.accept = 'application/json';
-  input.onchange = (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
-    
-    const reader = new FileReader();
-    reader.onload = async (event) => {
-      try {
-        const imported = JSON.parse(event.target.result);
-        if (confirm('This will replace all current data. Continue?')) {
-          state = imported;
-          await save();
-          renderAll();
-          if (typeof showToast === 'function') {
-            showToast("✅ Data imported successfully", "success");
-          }
-        }
-      } catch (e) {
-        if (typeof showToast === 'function') {
-          showToast("❌ Invalid backup file", "error");
-        }
-      }
-    };
-    reader.readAsText(file);
-  };
-  input.click();
 }
 
 function toggleSysMenu(event) {

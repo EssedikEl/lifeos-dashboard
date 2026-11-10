@@ -11,8 +11,8 @@ function renderTasks() {
   renderBirthdayList();
 }
 
-// 1. GESTION DES TÂCHES / RÉUNIONS (TO-DO)
-function addTodoItem() {
+// 1. TODOS
+async function addTodoItem() {
   const type = document.getElementById('todo-type').value;
   const title = document.getElementById('todo-title').value.trim();
   const date = document.getElementById('todo-date').value;
@@ -20,20 +20,18 @@ function addTodoItem() {
 
   if (!title || !date) return alert('Please enter at least a Title and a Due Date');
 
-  const newItem = {
-    id: Date.now(),
-    type,
-    title,
-    date,
-    time,
-    done: false
-  };
+  const newItem = { id: Date.now(), type, title, date, time, done: false };
+
+  // Save to DB
+  const { error } = await window.sbClient.from('todos').insert({
+    id: newItem.id, user_id: window.currentUserId, type, title, date, time, done: false
+  });
+  if (error) return alert("Error saving task: " + error.message);
 
   state.todos.push(newItem);
   save();
-  renderAll();
+  if (typeof renderActivePage === 'function') renderActivePage();
 
-  // Reset du mini-formulaire
   document.getElementById('todo-title').value = '';
   document.getElementById('todo-time').value = '';
 }
@@ -69,37 +67,43 @@ function renderTodoList() {
   `).join('') || '<tr><td colspan="6" style="text-align:center; padding:20px; color:var(--text3)">No active tasks or meetings scheduled</td></tr>';
 }
 
-function toggleTodoDone(id) {
+async function toggleTodoDone(id) {
   const item = state.todos.find(t => t.id === id);
   if (item) {
     item.done = !item.done;
+    await window.sbClient.from('todos').update({ done: item.done }).eq('id', id);
+    
     save();
-    renderAll();
+    if (typeof renderActivePage === 'function') renderActivePage();
   }
 }
 
-function deleteTodoItem(id) {
+async function deleteTodoItem(id) {
+  const { error } = await window.sbClient.from('todos').delete().eq('id', id);
+  if (error) return alert("Error deleting task");
+  
   state.todos = state.todos.filter(t => t.id !== id);
   save();
-  renderAll();
+  if (typeof renderActivePage === 'function') renderActivePage();
 }
 
-// 2. GESTION DES ANNIVERSAIRES (BIRTHDAYS)
-function addBirthdayItem() {
+// 2. BIRTHDAYS
+async function addBirthdayItem() {
   const name = document.getElementById('bday-name').value.trim();
   const date = document.getElementById('bday-date').value;
 
   if (!name || !date) return alert('Please provide your Friend\'s Name and Birth Date');
 
-  const newBday = {
-    id: Date.now(),
-    name,
-    date // Format standard YYYY-MM-DD
-  };
+  const newBday = { id: Date.now(), name, date };
+
+  const { error } = await window.sbClient.from('birthdays').insert({
+    id: newBday.id, user_id: window.currentUserId, name, date
+  });
+  if (error) return alert("Error saving birthday: " + error.message);
 
   state.birthdays.push(newBday);
   save();
-  renderAll();
+  if (typeof renderActivePage === 'function') renderActivePage();
 
   document.getElementById('bday-name').value = '';
   document.getElementById('bday-date').value = '';
@@ -160,9 +164,13 @@ function getDaysUntilBirthday(birthDateStr, today) {
   return Math.ceil(diffTime / (1000 * 60 * 60 * 24));
 }
 
-function deleteBirthdayItem(id) {
+async function deleteBirthdayItem(id) {
   if (!confirm('Remove this friend\'s birthday entry?')) return;
+  
+  const { error } = await window.sbClient.from('birthdays').delete().eq('id', id);
+  if (error) return alert("Error deleting birthday");
+
   state.birthdays = state.birthdays.filter(b => b.id !== id);
   save();
-  renderAll();
+  if (typeof renderActivePage === 'function') renderActivePage();
 }

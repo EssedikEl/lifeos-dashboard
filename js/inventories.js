@@ -13,33 +13,30 @@ function renderInventories() {
 }
 
 // 1. FORMULAIRE : AJOUTER UN INVENTAIRE (DONNÉE TYPÉE TIME NATIVE)
-function addInventory() {
+async function addInventory() {
   const store = document.getElementById('inv-store').value.trim();
   const date = document.getElementById('inv-date').value;
-  const time = document.getElementById('inv-time').value; // Récupère le format standard "HH:MM" de l'input
+  const time = document.getElementById('inv-time').value; 
   const place = document.getElementById('inv-place').value;
 
   if (!store || !date || !time) return alert('Please fill Store Name, Date, and Time');
 
   const newInv = {
-    id: state.invCounter++,
-    store,
-    date,
-    time, 
-    place,
-    done: false,
-    hours: 0,
-    driveHours: 0,
-    pph: 0,
-    accuracy: 0,
-    paid: false
+    id: state.invCounter++, store, date, time, place, done: false,
+    hours: 0, driveHours: 0, pph: 0, accuracy: 0, paid: false
   };
+
+  const { error } = await window.sbClient.from('inventories').insert({
+    id: newInv.id, user_id: window.currentUserId, store: newInv.store, date: newInv.date,
+    time: newInv.time, place: newInv.place, done: false, hours: 0, drive_hours: 0, pph: 0, accuracy: 0, paid: false
+  });
+
+  if (error) return alert("Error saving inventory: " + error.message);
 
   state.inventories.push(newInv);
   save(); 
-  renderAll();
+  if (typeof renderActivePage === 'function') renderActivePage();
 
-  // Reset du formulaire
   document.getElementById('inv-store').value = '';
   document.getElementById('inv-time').value = '';
 }
@@ -94,13 +91,15 @@ function renderOpenInventories() {
 }
 
 // 3. ACTION : COCHER LA CHECKBOX -> PASSE EN ARCHIVE (CLOSED)
-function checkInventoryDone(id) {
+async function checkInventoryDone(id) {
   const inv = state.inventories.find(i => i.id === id);
   if (inv) {
     inv.done = true;
-    save();
-    renderAll();
     
+    await window.sbClient.from('inventories').update({ done: true }).eq('id', id);
+    
+    save();
+    if (typeof renderActivePage === 'function') renderActivePage();
   }
 }
 
@@ -195,7 +194,7 @@ function openInventoryEdit(id) {
 }
 
 // 6. MODAL ÉDITION : ENREGISTRER LA PERFORMANCE METRICS
-function saveInventoryEdit() {
+async function saveInventoryEdit() {
   const id = parseInt(document.getElementById('edit-inv-id').value);
   const inv = state.inventories.find(i => i.id === id);
   
@@ -205,28 +204,41 @@ function saveInventoryEdit() {
     inv.pph = parseFloat(document.getElementById('edit-inv-pph').value) || 0;
     inv.accuracy = parseFloat(document.getElementById('edit-inv-accuracy').value) || 0;
 
+    const { error } = await window.sbClient.from('inventories').update({
+      hours: inv.hours, drive_hours: inv.driveHours, pph: inv.pph, accuracy: inv.accuracy
+    }).eq('id', id);
+
+    if (error) return alert("Error updating metrics: " + error.message);
+
     save();
-    renderAll();
+    if (typeof renderActivePage === 'function') renderActivePage();
     closeModal('modal-inv-edit');
   }
 }
 
 // 7. ACTION : TOGGLE STATUS POUR LA CONFIRMATION DE PAIEMENT
-function toggleInvPaid(id) {
+async function toggleInvPaid(id) {
   const inv = state.inventories.find(i => i.id === id);
   if (inv) {
     inv.paid = !inv.paid;
+    
+    await window.sbClient.from('inventories').update({ paid: inv.paid }).eq('id', id);
+    
     save();
-    renderAll();
+    if (typeof renderActivePage === 'function') renderActivePage();
   }
 }
 
 // 8. ACTION : SUPPRIMER UNE MISSIONS
-function deleteInventory(id) {
+async function deleteInventory(id) {
   if (!confirm('Delete this inventory mission entry permanently?')) return;
+  
+  const { error } = await window.sbClient.from('inventories').delete().eq('id', id);
+  if (error) return alert("Error deleting inventory");
+
   state.inventories = state.inventories.filter(i => i.id !== id);
   save();
-  renderAll();
+  if (typeof renderActivePage === 'function') renderActivePage();
 }
 
 // 9. CALCULS ET RENDU DES KPIS DE RENDEMENT (RGIS Track Record)

@@ -52,11 +52,13 @@ function calcEditTotal(){
   const p = parseFloat(document.getElementById('edit-trade-price').value)||0;
   const a = parseFloat(document.getElementById('edit-trade-amount').value)||0;
   const f = parseFloat(document.getElementById('edit-trade-fees').value)||0;
-  const side = document.getElementById('edit-trade-side').value;
+  const tid = document.getElementById('modal-trade-edit').dataset.currentTradeId;
+  const tr = state.trades.find(x => x.id == tid);
+  const side = tr ? tr.side : 'buy';
 
   if(p && a) {
     const subtotal = p * a;
-    document.getElementById('edit-trade-total').value = (side.toUpperCase() === 'BUY' ? (subtotal + f) : (subtotal - f)).toFixed(2);
+    document.getElementById('edit-trade-total').value = (side === 'buy' ? (subtotal + f) : (subtotal - f)).toFixed(2);
   }
 }
 
@@ -87,26 +89,7 @@ function autoFillSellInfo(){
   }
 }
 
-function manageUsdcWallet() {
-  if (!state.usdcBalance) state.usdcBalance = 0;
-  const input = prompt(
-    `Current USDC Balance: $${fmt(state.usdcBalance)}\n\n` +
-    `Enter an amount to ADD funds (e.g. 500), or a negative number to WITHDRAW (e.g. -200):`
-  );
-  if (input === null) return;
-  const normalized = input.trim().replace(',', '.');
-  const amount = parseFloat(normalized);
-  if (isNaN(amount)) return alert('Please enter a valid number');
-
-  state.usdcBalance += amount;
-  save();
-  renderAll();
-  if (typeof showToast === 'function') {
-    showToast(`✅ USDC wallet updated: $${fmt(state.usdcBalance)}`, 'success');
-  }
-}
-
-function addTrade(){
+async function addTrade(){
   const side = document.getElementById('trade-side').value;
   const date = document.getElementById('trade-date').value;
   const pair = document.getElementById('trade-pair').value.trim().toUpperCase();
@@ -118,27 +101,37 @@ function addTrade(){
   
   if(!date || !pair || !amount || !price) return alert('Please fill date, pair, amount, and price');
 
-  const trade = {id:state.tradeCounter++,side,date,pair,amount,price,total,fees,notes};
+  const trade = { id: state.tradeCounter++, side, date, pair, amount, price, total, fees, notes };
   
   const termEl = document.getElementById('trade-term');
   trade.term = termEl ? termEl.value : 'long';
+
+  let buyTradeToUpdate = null;
 
   if(side === 'sell'){
     const linkId = parseInt(document.getElementById('trade-link-buy').value);
     if(!linkId) return alert('Please link this sell to a BUY trade');
     trade.linkedBuy = linkId;
-    const buyTrade = state.trades.find(t => t.id === linkId);
-    if(buyTrade) buyTrade.soldBy = trade.id;
-    trade.term = buyTrade ? (buyTrade.term || 'long') : 'long';
+    buyTradeToUpdate = state.trades.find(t => t.id === linkId);
+    if(buyTradeToUpdate) buyTradeToUpdate.soldBy = trade.id;
+    trade.term = buyTradeToUpdate ? (buyTradeToUpdate.term || 'long') : 'long';
   }
 
-  if (!state.usdcBalance) state.usdcBalance = 0;
-  if (side === 'buy') {
-    state.usdcBalance -= total;
-  } else if (side === 'sell') {
-    state.usdcBalance += total;
+  // 1. Insert into Supabase
+  const { error } = await window.sbClient.from('trades').insert({
+    id: trade.id, user_id: window.currentUserId, side: trade.side, date: trade.date,
+    pair: trade.pair, amount: trade.amount, price: trade.price, total: trade.total,
+    fees: trade.fees, notes: trade.notes, term: trade.term, linked_buy_id: trade.linkedBuy || null
+  });
+
+  if (error) return alert("Error saving trade: " + error.message);
+
+  // 2. If it's a SELL, update the linked BUY trade in the DB as well
+  if (buyTradeToUpdate) {
+    await window.sbClient.from('trades').update({ sold_by_id: trade.id }).eq('id', buyTradeToUpdate.id);
   }
 
+  // 3. Update local state
   if (typeof adjustTermBucket === 'function') {
     adjustTermBucket(trade.term, side === 'buy' ? -total : total);
   }
@@ -147,33 +140,39 @@ function addTrade(){
 
   state.trades.push(trade);
   save(); 
-  renderTrades();
+  if (typeof renderActivePage === 'function') renderActivePage();
   
   ['trade-pair','trade-amount','trade-price','trade-total','trade-fees','trade-notes'].forEach(id=>document.getElementById(id).value='');
-
   const feesEl = document.getElementById('trade-fees');
   if (feesEl) feesEl.value = '0';
 }
 
-function deleteTrade(id){
+async function deleteTrade(id){
   if (!confirm("Voulez-vous vraiment supprimer ce trade ?")) return;
   const t = state.trades.find(x => x.id === id);
-  if(t && t.soldBy){ const s = state.trades.find(x => x.id === t.soldBy); if(s) delete s.linkedBuy; }
-  if(t && t.linkedBuy){ const b = state.trades.find(x => x.id === t.linkedBuy); if(b) delete b.soldBy; }
+  if(!t) return;
 
-  if (t) {
-    if (!state.usdcBalance) state.usdcBalance = 0;
-    if (t.side === 'buy') state.usdcBalance += t.total;
-    else if (t.side === 'sell') state.usdcBalance -= t.total;
-
-    if (typeof adjustTermBucket === 'function') {
-      adjustTermBucket(t.term || 'long', t.side === 'buy' ? t.total : -t.total);
-    }
+  // 1. Handle linked trades in DB
+  if (t.soldBy) {
+    await window.sbClient.from('trades').update({ linked_buy_id: null }).eq('id', t.soldBy);
+  }
+  if (t.linkedBuy) {
+    await window.sbClient.from('trades').update({ sold_by_id: null }).eq('id', t.linkedBuy);
   }
 
+  // 2. Delete from DB
+  const { error } = await window.sbClient.from('trades').delete().eq('id', id);
+  if (error) return alert("Error deleting trade.");
+
+  // 3. Revert DCA balances
+  if (typeof adjustTermBucket === 'function') {
+    adjustTermBucket(t.term || 'long', t.side === 'buy' ? t.total : -t.total);
+  }
+
+  // 4. Remove from local state
   state.trades = state.trades.filter(x => x.id !== id);
   save(); 
-  renderTrades();
+  if (typeof renderActivePage === 'function') renderActivePage();
 }
 
 function openTradeEdit(tradeId) {
@@ -200,7 +199,7 @@ function openTradeEdit(tradeId) {
   openModal('modal-trade-edit');
 }
 
-function saveTradeEdit() {
+async function saveTradeEdit() {
   const modal = document.getElementById('modal-trade-edit');
   const tradeId = modal.dataset.currentTradeId;
   if (!tradeId) return;
@@ -219,13 +218,15 @@ function saveTradeEdit() {
   t.total = parseFloat(document.getElementById('edit-trade-total').value);
   t.notes = document.getElementById('edit-trade-notes').value.trim();
 
-  if (!state.usdcBalance) state.usdcBalance = 0;
-  if (oldSide === 'buy') state.usdcBalance += oldTotal;
-  else if (oldSide === 'sell') state.usdcBalance -= oldTotal;
+  // 1. Update DB
+  const { error } = await window.sbClient.from('trades').update({
+    date: t.date, pair: t.pair, amount: t.amount, price: t.price,
+    total: t.total, fees: t.fees, notes: t.notes
+  }).eq('id', t.id);
 
-  if (t.side === 'buy') state.usdcBalance -= t.total;
-  else if (t.side === 'sell') state.usdcBalance += t.total;
+  if (error) return alert("Error updating trade: " + error.message);
 
+  // 2. Revert and apply new DCA balances
   if (typeof adjustTermBucket === 'function') {
     const term = t.term || 'long';
     adjustTermBucket(term, oldSide === 'buy' ? oldTotal : -oldTotal);
@@ -233,15 +234,13 @@ function saveTradeEdit() {
   }
 
   save();
-  renderTrades();
+  if (typeof renderActivePage === 'function') renderActivePage();
   closeModal('modal-trade-edit');
 }
 
 function renderTradingStats() {
   const statsEl = document.getElementById('pnl-stats');
   if(!statsEl) return;
-
-  if (!state.usdcBalance) state.usdcBalance = 0;
 
   const closed = state.trades.filter(t => t.side === 'sell' && t.linkedBuy);
   const totalPnl = closed.reduce((s, t) => {
@@ -400,7 +399,6 @@ function renderDcaAdvice(opens) {
 
 function renderTrades() {
   if (!state || !state.trades) return;
-  if (!state.usdcBalance) state.usdcBalance = 0;
 
   renderTradingStats();
 
@@ -574,7 +572,7 @@ function updateTimerDisplay() {
   }
 }
 
-async function refreshPrices() {
+async function refreshPrices(manual = false) {
   secondsLeft = 60;
   updateTimerDisplay();
 
@@ -591,13 +589,16 @@ async function refreshPrices() {
     }
   }));
 
-  if (typeof renderTrades === 'function') renderTrades();
-  if (typeof renderOverview === 'function') renderOverview();
-  if (typeof snapshotPortfolioHistory === 'function') snapshotPortfolioHistory();
-  if (typeof initPortfolioChart === 'function') initPortfolioChart();
+  if (typeof renderActivePage === 'function') {
+    renderActivePage();
+  }
+
+  if (activePageId === 'trading' && typeof initPortfolioChart === 'function') {
+    initPortfolioChart();
+  }
   
   if (typeof showToast === 'function') {
-    showToast(`✅ Prices refreshed for ${pairs.length} pairs`, "success");
+    if (manual === true) showToast(`✅ Prices refreshed for ${pairs.length} pairs`, "success");
   }
 }
 

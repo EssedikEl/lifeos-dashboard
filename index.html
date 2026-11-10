@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>LifeOS - Dashboard</title>
   <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/pro.css">
   <style>
     .agenda-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; text-align: center; }
     .agenda-header-day { font-size: 10px; font-weight: 600; color: var(--text3); text-transform: uppercase; padding: 4px 0; }
@@ -104,15 +105,16 @@
     <div class="nav-tab" onclick="showPage('inventories')">RGIS Inventories</div>
     <div class="nav-tab" onclick="showPage('tasks')">Tasks & Events</div>
     <div class="nav-tab" onclick="showPage('candidatures')">Candidatures</div>
+    <div class="nav-tab" onclick="showPage('acurast')">Acurast</div>
     
     <div class="dropdown-container">
       <button class="btn btn-sm" style="background: var(--bg3); border: 1px solid var(--border);" onclick="toggleSysMenu(event)">
-        ⚙️ System ▾
+        System ▾
       </button>
       <div id="sys-menu" class="dropdown-menu">
-        <button class="dropdown-item" onclick="load(true)">🔄 Pull Cloud Data</button>
-        <button class="dropdown-item" onclick="generateMonthlyReport()">📊 Generate a monthly report</button>
-        <button class="dropdown-item" style="color: var(--red);" onclick="signOutLifeOS()">🚪 Sign Out</button>
+        <button class="dropdown-item" onclick="load(true)">Pull Cloud Data</button>
+        <button class="dropdown-item" onclick="generateMonthlyReport()">Generate a monthly report</button>
+        <button class="dropdown-item" style="color: var(--red);" onclick="signOutLifeOS()">Sign Out</button>
       </div>
     </div>
   </div>
@@ -129,11 +131,13 @@
           <button class="btn btn-green" onclick="openModal('modal-account-edit')">Edit Accounts</button>
         </div>
         
+        <div class="nw-hero" id="networth-hero"></div>
+
         <div class="grid6 mb16" id="account-cards"></div>
 
         <div class="mb16">
           <div class="sec-head">
-            <div class="sec-title">🎯 Goals Progress</div>
+            <div class="sec-title">Goals Progress</div>
             <div id="overview-goals-note" style="font-size:12px; color:var(--text3);"></div>
           </div>
           <div class="card adaptive-card">
@@ -144,7 +148,7 @@
         <div class="overview-flex-layout mobile-column-layout">
           
           <div class="timeline-column">
-            <div class="sec-head"><div class="sec-title">⏰ Today's Timeline Schedule</div></div>
+            <div class="sec-head"><div class="sec-title">Today's Timeline Schedule</div></div>
             <div class="card adaptive-card">
               <div class="timeline-scroll-area" id="today-timeline-container"></div>
             </div>
@@ -152,7 +156,7 @@
           
           <div class="agenda-column">
             <div class="sec-head">
-              <div class="sec-title" id="agenda-month-title">📅 Monthly Overview Agenda</div>
+              <div class="sec-title" id="agenda-month-title">Monthly Overview Agenda</div>
               <button class="btn btn-sm btn-green" id="btn-toggle-agenda-view" onclick="toggleAgendaViewMode()" style="padding: 4px 10px; font-size: 11px;">
                 Switch View Mode
               </button>
@@ -245,7 +249,7 @@
       </div>
 
       <div class="card mb16">
-        <div class="sec-head"><div class="sec-title">🎯 Objectifs d'épargne</div></div>
+        <div class="sec-head"><div class="sec-title">Objectifs d'épargne</div></div>
 
         <div class="form-row cols2" style="margin-bottom:16px">
           <div class="form-group">
@@ -367,11 +371,11 @@
       </div>
       <div class="card mb16">
         <div class="sec-head">
-          <div class="sec-title">📈 Évolution du Portfolio</div>
+          <div class="sec-title">Évolution du Portfolio</div>
           <div class="flex gap4" id="portfolio-view-filters">
-            <button class="btn btn-sm active" onclick="changePortfolioPeriod('day')">Jour</button>
-            <button class="btn btn-sm" onclick="changePortfolioPeriod('month')">Mois</button>
-            <button class="btn btn-sm" onclick="changePortfolioPeriod('year')">Année</button>
+            <button class="btn btn-sm active" onclick="changePortfolioPeriod('day', this)">Jour</button>
+            <button class="btn btn-sm" onclick="changePortfolioPeriod('month', this)">Mois</button>
+            <button class="btn btn-sm" onclick="changePortfolioPeriod('year', this)">Année</button>
           </div>
         </div>
 
@@ -382,7 +386,7 @@
 
       <div class="card mb16">
         <div class="sec-head">
-          <div class="sec-title">🎯 Assistant DCA Intelligent</div>
+          <div class="sec-title">Assistant DCA Intelligent</div>
         </div>
 
         <!-- Poches de liquidité -->
@@ -403,10 +407,10 @@
           </div>
 
           <div style="display:flex; flex-wrap:wrap; gap:16px; justify-content:center; margin-top:12px; font-size:11px; color:var(--text3)">
-            <span style="display:flex; align-items:center; gap:5px;"><span style="width:9px; height:9px; border-radius:50%; background:#00d084; display:inline-block"></span>Position en profit</span>
-            <span style="display:flex; align-items:center; gap:5px;"><span style="width:9px; height:9px; border-radius:50%; background:#ff4d4d; display:inline-block"></span>Position en perte</span>
-            <span style="display:flex; align-items:center; gap:5px;"><span style="width:9px; height:9px; border-radius:50%; background:#00a2ff; display:inline-block"></span>Long terme</span>
-            <span style="display:flex; align-items:center; gap:5px;"><span style="width:9px; height:9px; border-radius:50%; background:#00a2ff; border:2px solid #ffffff; display:inline-block"></span>Court terme</span>
+            <span style="display:flex; align-items:center; gap:5px;"><span style="width:9px; height:9px; border-radius:50%; background:var(--green); display:inline-block"></span>Position en profit</span>
+            <span style="display:flex; align-items:center; gap:5px;"><span style="width:9px; height:9px; border-radius:50%; background:var(--red); display:inline-block"></span>Position en perte</span>
+            <span style="display:flex; align-items:center; gap:5px;"><span style="width:9px; height:9px; border-radius:50%; background:var(--text2); display:inline-block"></span>Long terme</span>
+            <span style="display:flex; align-items:center; gap:5px;"><span style="width:9px; height:9px; border-radius:50%; background:var(--text2); border:2px solid var(--text); display:inline-block"></span>Court terme</span>
           </div>
         </div>
 
@@ -431,7 +435,7 @@
               <button class="btn btn-sm" style="padding: 4px 8px; font-size: 11px;" onclick="clearTradeFilters()">Clear</button>
             </div>
             
-            <button class="btn btn-sm btn-blue" onclick="refreshPrices()" id="refresh-btn">Refresh Prices</button>
+            <button class="btn btn-sm btn-blue" onclick="refreshPrices(true)" id="refresh-btn">Refresh Prices</button>
 
             <span id="refresh-timer" style="font-size: 0.85rem; margin-left: 8px; color: #6c757d; vertical-align: middle;">00:00:60</span>
           </div>
@@ -646,11 +650,43 @@
       </div>
     </div>
 
+    <div id="page-acurast" class="page">
+      <div class="mb16">
+        <div style="font-size:22px;font-weight:700;letter-spacing:-0.5px">Acurast</div>
+        <div class="text-muted" style="font-size:13px;margin-top:3px">ACU balance, saved automatically every midnight (Paris time)</div>
+      </div>
+
+      <div class="flex justify-between items-center mb16">
+        <div class="sec-title">Wallet Balances</div>
+      </div>
+
+      <div class="grid4 mb16" id="acu-wallet-cards">
+        <!-- Cards will be generated by JS -->
+      </div>
+
+      <div class="card">
+        <div class="sec-head">
+          <div class="sec-title">Balance &amp; gains</div>
+          <div class="flex gap4">
+            <button class="btn btn-sm btn-green" id="acu-p-day" onclick="setAcuPeriod('day')">Daily</button>
+            <button class="btn btn-sm" id="acu-p-month" onclick="setAcuPeriod('month')">Monthly</button>
+            <button class="btn btn-sm" id="acu-p-year" onclick="setAcuPeriod('year')">Yearly</button>
+          </div>
+        </div>
+        <div style="position:relative;height:340px;width:100%">
+          <canvas id="acurastChart"></canvas>
+          <div id="acu-empty" class="text-muted" style="display:none;text-align:center;padding:90px 20px;font-size:13px">
+            No data yet. The tracker saves one reading every midnight, so the chart appears after the first night.
+          </div>
+        </div>
+      </div>
+    </div>
+
     <div id="page-candidatures" class="page">
       <div class="flex gap16 mb16 trading-layout" style="align-items:flex-start; flex-wrap:wrap">
         <div style="flex:1; min-width:280px">
 
-          <div class="sec-head"><div class="sec-title">🔗 Ajout automatique via lien</div></div>
+          <div class="sec-head"><div class="sec-title">Ajout automatique via lien</div></div>
           <div class="card mb16">
             <div class="form-row">
               <div class="form-group">
@@ -662,7 +698,7 @@
             <div id="cand-extract-status" style="font-size:12px; color:var(--text3); margin-top:8px;"></div>
           </div>
 
-          <div class="sec-head"><div class="sec-title">✏️ Ajouter une candidature</div></div>
+          <div class="sec-head"><div class="sec-title">Ajouter une candidature</div></div>
           <div class="card">
             <div class="form-row cols2">
               <div class="form-group">
@@ -710,7 +746,7 @@
 
         <div style="flex:2; min-width:300px">
           <div class="sec-head" style="flex-wrap:wrap; gap:10px;">
-            <div class="sec-title">📋 Suivi des candidatures</div>
+            <div class="sec-title">Suivi des candidatures</div>
             <div class="flex gap8" id="cand-status-filter-row"></div>
           </div>
           <div class="grid4 mb16" id="cand-stats"></div>
@@ -739,7 +775,7 @@
     </div>
     
     <div id="ai-float-bar" style="position:fixed; bottom:16px; left:50%; transform:translateX(-50%); width:min(92vw, 520px); background:var(--bg2); border:1px solid var(--border2); border-radius:30px; padding:8px 8px 8px 18px; display:flex; align-items:center; gap:8px; box-shadow:0 8px 24px rgba(0,0,0,.4); z-index:500;">
-      <span style="font-size:16px;">🤖</span>
+      <span class="ai-mark">✦</span>
       <input type="text" id="ai-input" placeholder="ex: j'ai payé 20€ de courses..." style="flex:1; border:none; background:transparent; padding:8px 0;" onkeydown="if(event.key==='Enter') sendAiCommand()">
       <button class="btn btn-green btn-sm" id="ai-send-btn" onclick="sendAiCommand()" style="border-radius:20px; flex-shrink:0;">Envoyer</button>
     </div>
@@ -843,66 +879,11 @@
       </div>
     </div>
 
-  <div class="modal-overlay" id="modal-notion-settings">
-    <div class="modal">
-      <div class="modal-title">
-        Notion Integration Settings
-        <button class="modal-close" onclick="closeModal('modal-notion-settings')">✕</button>
-      </div>
-
-      <div style="background: var(--blue-bg); border: 1px solid var(--blue); border-radius: 8px; padding: 12px 16px; margin-bottom: 20px; font-size: 12px; line-height: 1.6;">
-        <strong style="color: var(--blue);">📋 Setup Instructions:</strong><br>
-        1. Go to <a href="https://www.notion.so/my-integrations" target="_blank" style="color: var(--blue); text-decoration: underline;">notion.so/my-integrations</a><br>
-        2. Click "New integration" → Give it a name (e.g., "LifeOS Sync")<br>
-        3. Copy the "Internal Integration Token" → Paste below<br>
-        4. Open Notion → Create a database with these columns:<br>
-        &nbsp;&nbsp;&nbsp;<code style="background: var(--bg3); padding: 2px 6px; border-radius: 3px;">Name, Type, Date, Time, Category, Status, LifeOS_ID</code><br>
-        5. Click "..." → "Add connections" → Select your integration<br>
-        6. Copy database ID from URL (32-char code) → Paste below
-      </div>
-
-      <div class="form-row">
-        <div class="form-group">
-          <div class="form-label">Notion API Key (Integration Token)</div>
-          <input type="password" id="notion-api-key" placeholder="secret_xxxxxxxxxxxxxxxxxxxxx">
-        </div>
-      </div>
-
-      <div class="form-row">
-        <div class="form-group">
-          <div class="form-label">Database ID (from Notion URL)</div>
-          <input type="text" id="notion-db-id" placeholder="32-character database ID">
-        </div>
-      </div>
-
-      <div style="display: flex; gap: 8px; margin-top: 16px;">
-        <button class="btn btn-green w100" onclick="saveNotionSettings()">💾 Save Settings</button>
-        <button class="btn w100" onclick="testNotionConnection()">🔌 Test Connection</button>
-      </div>
-
-      <hr>
-
-      <div style="font-size: 11px; color: var(--text3); margin-bottom: 8px;">
-        Last sync: <span id="last-sync-time" style="color: var(--text2)">Never</span>
-      </div>
-
-      <div style="display: flex; gap: 8px;">
-        <button class="btn btn-sm btn-green" onclick="syncToNotion()">⬆️ Push to Notion</button>
-        <button class="btn btn-sm btn-blue" onclick="syncFromNotion()">⬇️ Pull from Notion</button>
-        <button class="btn btn-sm btn-red" onclick="clearNotionDatabase()">🗑️ Clear Notion</button>
-      </div>
-
-      <div style="margin-top: 16px; padding: 12px; background: var(--bg3); border-radius: 6px; font-size: 11px; color: var(--text2);">
-        <strong>Auto-Sync:</strong> Once configured, LifeOS will automatically sync to Notion every 30 minutes when the app is open.
-      </div>
-    </div>
-  </div>
-
   <!-- Modal Bilan Mensuel Intelligent -->
   <div class="modal-overlay" id="modal-monthly-report">
     <div class="modal" style="max-width: 680px;">
       <div class="modal-title">
-        📊 Bilan Mensuel Intelligent
+        Bilan Mensuel Intelligent
         <button class="modal-close" onclick="closeModal('modal-monthly-report')">✕</button>
       </div>
       <div id="monthly-report-content">
@@ -911,7 +892,19 @@
     </div>
   </div>
 
+  <!-- AI Chat Reply Modal -->
+  <div class="modal-overlay" id="modal-ai-chat">
+    <div class="modal">
+      <div class="modal-title">🤖 Assistant LifeOS <button class="modal-close" onclick="closeModal('modal-ai-chat')">✕</button></div>
+      <div id="ai-chat-reply" style="font-size:14px; line-height:1.6; color:var(--text); background:var(--bg3); padding:16px; border-radius:8px; border:1px solid var(--border);">
+        <!-- AI response goes here -->
+      </div>
+      <button class="btn btn-green w100 mt16" onclick="closeModal('modal-ai-chat')">Fermer</button>
+    </div>
+  </div>
+
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="js/chart_theme.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="js/auth.js"></script>
   <script src="js/supabase.js"></script>
@@ -924,10 +917,10 @@
   <script src="js/trading.js"></script>
   <script src="js/inventories.js"></script>
   <script src="js/tasks.js"></script>
-  <script src="js/notion_sync.js"></script>
   <script src="js/dca_chart.js"></script>
-  <script src="js/dca.js"></script>
   <script src="js/portfolio_chart.js"></script>
+  <script src="js/networth.js"></script>
+  <script src="js/acurast.js"></script>
   <script src="js/candidatures.js"></script>
   <script src="js/ai-assistant.js"></script>
   <script src="js/monthly_report.js"></script>

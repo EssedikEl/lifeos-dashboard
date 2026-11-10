@@ -1,9 +1,8 @@
 // js/ai-assistant.js
-// Barre flottante accessible depuis n'importe quelle page.
 
 const AI_CATEGORIES = ['Groceries', 'Dining', 'Transport', 'Entertainment', 'Utilities', 'Salary', 'Income', 'Other'];
 
-let aiPendingAction = null; // garde l'action en attente de confirmation
+let aiPendingAction = null;
 
 async function sendAiCommand() {
   const input = document.getElementById('ai-input');
@@ -24,7 +23,13 @@ async function sendAiCommand() {
       return;
     }
 
-    if (data.action === 'add_transaction') {
+    // --- NEW CHAT LOGIC ---
+    if (data.action === 'chat') {
+      document.getElementById('ai-chat-reply').innerHTML = data.reply.replace(/\n/g, '<br>');
+      openModal('modal-ai-chat');
+    } 
+    // ----------------------
+    else if (data.action === 'add_transaction') {
       showAiTransactionConfirm(data);
     } else if (data.action === 'transfer') {
       showAiTransferConfirm(data);
@@ -33,7 +38,7 @@ async function sendAiCommand() {
     } else if (data.action === 'add_goal') {
       showAiGoalConfirm(data);
     } else {
-      showAiUnknown(data.reason || "Je n'ai pas compris cette phrase.");
+      showAiUnknown(data.reason || data.reply || "Je n'ai pas compris cette phrase.");
     }
 
     input.value = '';
@@ -101,16 +106,17 @@ function showAiTransferConfirm(data) {
 
   const accounts = state.accounts || [];
 
-  // Détection automatique du compte source et destination si l'IA a capturé un nom
-  const fromAcctObj = accounts.find(a => a.name.toLowerCase().includes((data.from_account || '').toLowerCase()));
-  const toAcctObj = accounts.find(a => a.name.toLowerCase().includes((data.to_account || '').toLowerCase()));
+  const fromQ = (data.from_account || '').trim().toLowerCase();
+  const toQ = (data.to_account || '').trim().toLowerCase();
+  const fromAcctObj = fromQ ? accounts.find(a => a.name.toLowerCase().includes(fromQ)) : null;
+  const toAcctObj = toQ ? accounts.find(a => a.name.toLowerCase().includes(toQ)) : null;
 
   const fromOptions = accounts.map(a =>
     `<option value="${a.id}" ${fromAcctObj && a.id === fromAcctObj.id ? 'selected' : ''}>${a.name}</option>`
   ).join('');
 
-  const toOptions = accounts.map(a =>
-    `<option value="${a.id}" ${toAcctObj && a.id === toAcctObj.id ? 'selected' : ''}>${a.name}</option>`
+  const toOptions = accounts.map((a, i) =>
+    `<option value="${a.id}" ${(toAcctObj ? a.id === toAcctObj.id : i === 1) ? 'selected' : ''}>${a.name}</option>`
   ).join('');
 
   el.innerHTML = `
@@ -165,12 +171,8 @@ function showAiGoalConfirm(data) {
     <div class="form-row">
       <div class="form-group"><div class="form-label">Nom de l'objectif</div><input type="text" id="ai-goal-title" value="${escapeHtml(data.title || '')}"></div>
     </div>
-    <div class="form-row cols2">
-      <div class="form-group"><div class="form-label">Montant cible (€)</div><input type="number" step="0.01" id="ai-goal-target" value="${data.target_amount || ''}"></div>
-      <div class="form-group"><div class="form-label">Déjà épargné (€)</div><input type="number" step="0.01" id="ai-goal-current" value="${data.current_amount || 0}"></div>
-    </div>
     <div class="form-row">
-      <div class="form-group"><div class="form-label">Date cible (optionnel)</div><input type="date" id="ai-goal-date" value="${data.target_date || ''}"></div>
+      <div class="form-group"><div class="form-label">Montant cible (€)</div><input type="number" step="0.01" id="ai-goal-target" value="${data.target_amount || ''}"></div>
     </div>
     <button class="btn btn-green w100 mt16" onclick="confirmAiAction()">🎯 Valider l'objectif</button>
   `;
@@ -178,7 +180,7 @@ function showAiGoalConfirm(data) {
 }
 
 // Exécution des actions
-function confirmAiAction() {
+async function confirmAiAction() {
   if (!aiPendingAction) return;
 
   if (aiPendingAction.type === 'add_transaction') {
@@ -197,11 +199,28 @@ function confirmAiAction() {
     if (acct) {
       if (txType === 'income') acct.balance += amount;
       else acct.balance -= amount;
+      await saveAccountToDB(acct);
+    }
+
+    // Save to Supabase directly
+    const { data, error } = await window.sbClient.from('transactions').insert({
+      user_id: window.currentUserId,
+      type: txType,
+      date: date,
+      description: desc,
+      category: category,
+      amount: amount,
+      account_id: acctId,
+      balance_after: acct ? acct.balance : null
+    }).select().single();
+
+    if (error) {
+      return alert("Erreur lors de l'enregistrement dans le cloud.");
     }
 
     if (!state.transactions) state.transactions = [];
     state.transactions.push({
-      id: Date.now(),
+      id: data.id,
       type: txType,
       date,
       desc,
@@ -212,10 +231,10 @@ function confirmAiAction() {
     });
 
     save();
-    renderAll();
+    if (typeof renderActivePage === 'function') renderActivePage();
     closeModal('modal-ai-confirm');
     if (typeof showToast === 'function') showToast(`✅ Transaction enregistrée`, 'success');
-
+    
   } else if (aiPendingAction.type === 'transfer') {
     const amount = parseFloat(document.getElementById('ai-tr-amount').value);
     const fromId = document.getElementById('ai-tr-from').value;
@@ -233,33 +252,32 @@ function confirmAiAction() {
     if (fromAcct && toAcct) {
       fromAcct.balance -= amount;
       toAcct.balance += amount;
+      await saveAccountToDB(fromAcct);
+      await saveAccountToDB(toAcct);
 
+      // 1. Save Expense to DB
+      const { data: d1, error: e1 } = await window.sbClient.from('transactions').insert({
+        user_id: window.currentUserId, type: 'expense', date: date,
+        description: `[Virement vers ${toAcct.name}] ${desc}`, category: 'Other',
+        amount: amount, account_id: fromId, balance_after: fromAcct.balance
+      }).select().single();
+
+      // 2. Save Income to DB
+      const { data: d2, error: e2 } = await window.sbClient.from('transactions').insert({
+        user_id: window.currentUserId, type: 'income', date: date,
+        description: `[Virement depuis ${fromAcct.name}] ${desc}`, category: 'Other',
+        amount: amount, account_id: toId, balance_after: toAcct.balance
+      }).select().single();
+
+      if (e1 || e2) return alert("Erreur lors du virement.");
+
+      // 3. Update Local State
       if (!state.transactions) state.transactions = [];
-      // Transaction de débit
-      state.transactions.push({
-        id: Date.now(),
-        type: 'expense',
-        date,
-        desc: `[Virement vers ${toAcct.name}] ${desc}`,
-        cat: 'Other',
-        amount,
-        acct: fromId,
-        balanceAfter: fromAcct.balance
-      });
-      // Transaction de crédit
-      state.transactions.push({
-        id: Date.now() + 1,
-        type: 'income',
-        date,
-        desc: `[Virement depuis ${fromAcct.name}] ${desc}`,
-        cat: 'Other',
-        amount,
-        acct: toId,
-        balanceAfter: toAcct.balance
-      });
+      state.transactions.push({ id: d1.id, type: 'expense', date, desc: `[Virement vers ${toAcct.name}] ${desc}`, cat: 'Other', amount, acct: fromId, balanceAfter: fromAcct.balance });
+      state.transactions.push({ id: d2.id, type: 'income', date, desc: `[Virement depuis ${fromAcct.name}] ${desc}`, cat: 'Other', amount, acct: toId, balanceAfter: toAcct.balance });
 
       save();
-      renderAll();
+      if (typeof renderActivePage === 'function') renderActivePage();
       closeModal('modal-ai-confirm');
       if (typeof showToast === 'function') showToast(`🔄 Virement de ${amount}€ effectué avec succès`, 'success');
     }
@@ -272,14 +290,23 @@ function confirmAiAction() {
 
     if (!title) return alert("Merci de vérifier le titre.");
 
+    const newId = Date.now();
+
+    // Insert to DB
+    const { error } = await window.sbClient.from('todos').insert({
+      id: newId, user_id: window.currentUserId, type, title, date, time, done: false
+    });
+    
+    if (error) return alert("Erreur de sauvegarde de la tâche.");
+
     if (!state.todos) state.todos = [];
-    state.todos.push({ id: Date.now(), type, title, date, time, done: false });
+    state.todos.push({ id: newId, type, title, date, time, done: false });
 
     save();
-    renderAll();
+    if (typeof renderActivePage === 'function') renderActivePage();
     closeModal('modal-ai-confirm');
     if (typeof showToast === 'function') showToast(`✅ Tâche ajoutée`, 'success');
-
+    
   } else if (aiPendingAction.type === 'add_goal') {
     const name = document.getElementById('ai-goal-title').value.trim();
     const target = parseFloat(document.getElementById('ai-goal-target').value);
@@ -288,25 +315,21 @@ function confirmAiAction() {
       return alert("Veuillez renseigner un nom et un montant cible valide.");
     }
 
-    // Initialisation du bon tableau utilisé par goals.js
     if (!state.savingsGoals) state.savingsGoals = [];
-    
-    // Calcul de l'ordre de priorité (exigé par goals.js)
     const maxOrder = state.savingsGoals.reduce((m, g) => Math.max(m, g.order || 0), -1);
+    const newId = Date.now();
+    const newOrder = maxOrder + 1;
 
-    state.savingsGoals.push({
-      id: Date.now(),
-      name: name,
-      target: target,
-      order: maxOrder + 1,
-      done: false
+    // Insert to DB
+    const { error } = await window.sbClient.from('savings_goals').insert({
+      id: newId, user_id: window.currentUserId, name, target, order_index: newOrder, done: false
     });
-
-    save();
     
-    // Rafraîchissement global de l'interface et du module des objectifs
-    renderAll();
+    if (error) return alert("Erreur de sauvegarde de l'objectif.");
 
+    state.savingsGoals.push({ id: newId, name, target, order: newOrder, done: false });
+    save();
+    if (typeof renderActivePage === 'function') renderActivePage();
     closeModal('modal-ai-confirm');
     if (typeof showToast === 'function') showToast(`🎯 Objectif "${name}" enregistré`, 'success');
   }

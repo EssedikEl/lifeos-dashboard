@@ -51,13 +51,20 @@ function populateGoalsAccountSelect() {
   ).join('');
 }
 
-function setGoalsAccount(id) {
+async function setGoalsAccount(id) {
   state.savingsAccountId = id;
+  
+  // Save to DB
+  await window.sbClient.from('user_settings').upsert({
+    user_id: window.currentUserId,
+    savings_account_id: id
+  });
+
   save();
-  renderAll();
+  if (typeof renderActivePage === 'function') renderActivePage();
 }
 
-function addGoal() {
+async function addGoal() {
   const nameEl = document.getElementById('goal-name');
   const targetEl = document.getElementById('goal-target');
   const name = nameEl.value.trim();
@@ -69,58 +76,66 @@ function addGoal() {
 
   if (!state.savingsGoals) state.savingsGoals = [];
   const maxOrder = state.savingsGoals.reduce((m, g) => Math.max(m, g.order || 0), -1);
+  const newId = Date.now();
+  const newOrder = maxOrder + 1;
 
-  state.savingsGoals.push({
-    id: Date.now(),
-    name,
-    target,
-    order: maxOrder + 1,
-    done: false
+  // 1. Save to DB
+  const { error } = await window.sbClient.from('savings_goals').insert({
+    id: newId, user_id: window.currentUserId, name, target, order_index: newOrder, done: false
   });
+  if (error) return alert("Error saving goal: " + error.message);
 
+  // 2. Update local state
+  state.savingsGoals.push({ id: newId, name, target, order: newOrder, done: false });
   save();
-  renderAll();
+  if (typeof renderActivePage === 'function') renderActivePage();
 
   nameEl.value = '';
   targetEl.value = '';
 }
 
-function deleteGoal(id) {
+async function deleteGoal(id) {
   if (!confirm("Supprimer cet objectif définitivement ?")) return;
+  
+  const { error } = await window.sbClient.from('savings_goals').delete().eq('id', id);
+  if (error) return alert("Error deleting goal");
+
   state.savingsGoals = state.savingsGoals.filter(g => g.id !== id);
   save();
-  renderAll();
+  if (typeof renderActivePage === 'function') renderActivePage();
 }
 
-function toggleGoalDone(id) {
+async function toggleGoalDone(id) {
   const g = state.savingsGoals.find(x => x.id === id);
   if (g) {
     g.done = !g.done;
+    
+    await window.sbClient.from('savings_goals').update({ done: g.done }).eq('id', id);
+    
     save();
-    renderAll();
+    if (typeof renderActivePage === 'function') renderActivePage();
   }
 }
 
-// Après un glisser-déposer: on relit l'ordre réel du DOM et on le
-// répercute dans state, puis on recalcule le remplissage (l'ordre change
-// la cascade de financement).
-function onGoalsReordered() {
-  // La liste affichée est filtrée (vue "En cours"), donc on ne renumérote
-  // que les objectifs visibles, en réutilisant leurs propres valeurs
-  // d'ordre existantes — sinon on écraserait l'ordre des objectifs masqués.
+async function onGoalsReordered() {
   const items = document.querySelectorAll('#goals-list .goal-item');
   const visibleIds = Array.from(items).map(el => parseInt(el.dataset.id, 10));
   const visibleGoals = visibleIds
     .map(id => state.savingsGoals.find(g => g.id === id))
     .filter(Boolean);
 
-  const orderSlots = visibleGoals
-    .map(g => g.order || 0)
-    .sort((a, b) => a - b);
+  const orderSlots = visibleGoals.map(g => g.order || 0).sort((a, b) => a - b);
 
+  // 1. Update local state
   visibleGoals.forEach((g, idx) => {
     g.order = orderSlots[idx];
   });
+
+  // 2. Sync updates to DB
+  const promises = visibleGoals.map(g => 
+    window.sbClient.from('savings_goals').update({ order_index: g.order }).eq('id', g.id)
+  );
+  await Promise.all(promises);
 
   save();
   renderGoals();

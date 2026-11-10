@@ -44,7 +44,13 @@ function prepareMonthlyPayload(monthKey) {
         short: state.usdcShortBalance || 0
       }
     },
-    goals_progress: typeof getGoalsAllocation === 'function' ? getGoalsAllocation(state.savingsGoals, state.usdcBalance) : []
+    goals_progress: (() => {
+      if (typeof getGoalsAllocation !== 'function') return [];
+      const accId = state.savingsAccountId || (state.accounts[0] && state.accounts[0].id);
+      const acc = (state.accounts || []).find(a => a.id === accId);
+      return getGoalsAllocation(state.savingsGoals, acc ? acc.balance : 0)
+        .map(r => ({ name: r.goal.name, target: r.goal.target, allocated: r.allocated, pct: r.pct, done: !!r.goal.done }));
+    })()
   };
 }
 

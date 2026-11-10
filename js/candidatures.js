@@ -26,7 +26,7 @@ function initCandState() {
   if (!state.candidatures) state.candidatures = [];
 }
 
-function addCandidature() {
+async function addCandidature() {
   const position = document.getElementById('cand-position').value.trim();
   const company = document.getElementById('cand-company').value.trim();
   const platform = document.getElementById('cand-platform').value.trim();
@@ -35,19 +35,21 @@ function addCandidature() {
   const notes = document.getElementById('cand-notes').value.trim();
   const link = document.getElementById('cand-url').value.trim();
 
-  if (!position || !company) {
-    return alert("Merci de renseigner au moins le poste et l'entreprise.");
-  }
+  if (!position || !company) return alert("Merci de renseigner au moins le poste et l'entreprise.");
 
   initCandState();
-  state.candidatures.push({
-    id: Date.now(),
-    date, position, company, platform, status, notes,
-    link: link || null
-  });
+  const newCand = { id: Date.now(), date, position, company, platform, status, notes, link: link || null };
 
+  const { error } = await window.sbClient.from('candidatures').insert({
+    id: newCand.id, user_id: window.currentUserId, date: newCand.date, 
+    position: newCand.position, company: newCand.company, platform: newCand.platform,
+    status: newCand.status, notes: newCand.notes, link: newCand.link
+  });
+  if (error) return alert("Error saving application: " + error.message);
+
+  state.candidatures.push(newCand);
   save();
-  renderAll();
+  if (typeof renderActivePage === 'function') renderActivePage();
 
   ['cand-position', 'cand-company', 'cand-platform', 'cand-notes', 'cand-url'].forEach(id => {
     document.getElementById(id).value = '';
@@ -56,19 +58,26 @@ function addCandidature() {
   document.getElementById('cand-status').value = 'Envoyée';
 }
 
-function deleteCandidature(id) {
+async function deleteCandidature(id) {
   if (!confirm("Supprimer cette candidature ?")) return;
+  
+  const { error } = await window.sbClient.from('candidatures').delete().eq('id', id);
+  if (error) return alert("Error deleting application");
+
   state.candidatures = state.candidatures.filter(c => c.id !== id);
   save();
-  renderAll();
+  if (typeof renderActivePage === 'function') renderActivePage();
 }
 
-function updateCandidatureStatus(id, newStatus) {
+async function updateCandidatureStatus(id, newStatus) {
   const c = state.candidatures.find(x => x.id === id);
   if (c) {
     c.status = newStatus;
+    
+    await window.sbClient.from('candidatures').update({ status: newStatus }).eq('id', id);
+    
     save();
-    renderCandidatures();
+    if (typeof renderActivePage === 'function') renderActivePage();
   }
 }
 

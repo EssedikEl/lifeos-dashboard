@@ -4,6 +4,22 @@
 // manageUsdcWallet() exactement comme avant. Ce fichier ajoute EN PLUS deux
 // poches (long/court terme) utilisées uniquement pour les suggestions DCA.
 
+async function saveDcaState() {
+  if (!window.sbClient || !window.currentUserId) return;
+  const settings = getDcaSettings();
+  
+  await window.sbClient.from('dca_state').upsert({
+    user_id: window.currentUserId,
+    buy_amount: settings.buyAmount,
+    long_levels: settings.longLevels,
+    short_buy_levels: settings.shortBuyLevels,
+    short_sell_levels: settings.shortSellLevels,
+    pool_split: settings.poolSplit,
+    long_balance: state.usdcLongBalance || 0,
+    short_balance: state.usdcShortBalance || 0,
+    updated_at: new Date().toISOString()
+  });
+}
 function getDcaSettings() {
   if (!state.dcaSettings) {
     state.dcaSettings = {
@@ -37,10 +53,12 @@ function adjustTermBucket(term, delta) {
   } else {
     state.usdcLongBalance = +(state.usdcLongBalance + delta).toFixed(2);
   }
+  
+  // Fire-and-forget DB sync for the new balance
+  saveDcaState(); 
 }
 
-// Dépôt direct dans la poche Long terme uniquement, aucun split.
-function manageLongPool() {
+async function manageLongPool() {
   ensureDcaPools();
   const input = prompt(
     `Poche Long terme: $${fmt(state.usdcLongBalance)}\n\n` +
@@ -52,15 +70,13 @@ function manageLongPool() {
 
   state.usdcLongBalance = +(state.usdcLongBalance + amount).toFixed(2);
 
-  save();
-  renderAll();
-  if (typeof showToast === 'function') {
-    showToast(`✅ Poche Long terme: $${fmt(state.usdcLongBalance)}`, 'success');
-  }
+  await saveDcaState(); // Save to DB
+  save(); // Save to local/JSON for account balances
+  if (typeof renderActivePage === 'function') renderActivePage();
+  if (typeof showToast === 'function') showToast(`✅ Poche Long terme: $${fmt(state.usdcLongBalance)}`, 'success');
 }
 
-// Dépôt direct dans la poche Court terme uniquement, aucun split.
-function manageShortPool() {
+async function manageShortPool() {
   ensureDcaPools();
   const input = prompt(
     `Poche Court terme: $${fmt(state.usdcShortBalance)}\n\n` +
@@ -72,11 +88,10 @@ function manageShortPool() {
 
   state.usdcShortBalance = +(state.usdcShortBalance + amount).toFixed(2);
 
+  await saveDcaState();
   save();
-  renderAll();
-  if (typeof showToast === 'function') {
-    showToast(`✅ Poche Court terme: $${fmt(state.usdcShortBalance)}`, 'success');
-  }
+  if (typeof renderActivePage === 'function') renderActivePage();
+  if (typeof showToast === 'function') showToast(`✅ Poche Court terme: $${fmt(state.usdcShortBalance)}`, 'success');
 }
 
 function prefillTermForPair() {
@@ -87,7 +102,7 @@ function prefillTermForPair() {
   if (state.lastTermByPair[pair]) termEl.value = state.lastTermByPair[pair];
 }
 
-function reclassifyTradeTerm(id) {
+async function reclassifyTradeTerm(id) {
   const t = state.trades.find(x => x.id === id);
   if (!t || t.side !== 'buy') return;
   const oldTerm = t.term || 'long';
@@ -98,8 +113,11 @@ function reclassifyTradeTerm(id) {
   t.term = newTerm;
   adjustTermBucket(newTerm, -t.total);
 
+  // Update DB
+  await window.sbClient.from('trades').update({ term: newTerm }).eq('id', id);
+
   save();
-  renderAll();
+  if (typeof renderActivePage === 'function') renderActivePage();
 }
 
 // Étend l'échelle au-delà du dernier seuil défini, avec le même espacement.

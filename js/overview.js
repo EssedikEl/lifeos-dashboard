@@ -5,6 +5,7 @@ let agendaViewMode = '3weeks';
 function renderOverview() {
   if (!state) return;
   
+  if (typeof renderNetWorthHero === 'function') renderNetWorthHero();
   renderAccountCards();
   renderOverviewGoals();
 
@@ -41,11 +42,11 @@ function renderAccountCards() {
   container.innerHTML = accountsHtml + `
     <div class="stat" style="border-left: 3px solid var(--purple)">
       <div class="stat-label">CRYPTO PORTFOLIO</div>
-      <div class="stat-val pos">$${fmt(cryptoValue + state.usdcLongBalance + state.usdcShortBalance)}</div>
+      <div class="stat-val pos">$${fmt(cryptoValue + (state.usdcLongBalance || 0) + (state.usdcShortBalance || 0))}</div>
       <div class="stat-sub">Live valuation</div>
     </div>
     <div class="stat" style="border: 3px solid var(--text)">
-      <div class="stat-label">TOTAL NET WORTH</div>
+      <div class="stat-label">TOTAL CASH</div>
       <div class="stat-val pos">${fmt(totalCash)} €</div>
       <div class="stat-sub">Banks + Cash</div>
     </div>
@@ -168,11 +169,11 @@ function renderMonthlyAgenda(today) {
 
   // Changement dynamique du titre et de l'état du bouton de switch
   if (agendaViewMode === '3weeks') {
-    titleEl.innerText = `📅 Agenda — Focus Week View`;
-    if (toggleBtn) toggleBtn.innerText = "🔍 Mode: Full Month";
+    titleEl.innerText = `Agenda — Focus Week View`;
+    if (toggleBtn) toggleBtn.innerText = "Mode: Full Month";
   } else {
-    titleEl.innerText = `📅 Agenda — ${monthNames[month]} ${year}`;
-    if (toggleBtn) toggleBtn.innerText = "🔍 Mode: 3 Weeks Focus";
+    titleEl.innerText = `Agenda — ${monthNames[month]} ${year}`;
+    if (toggleBtn) toggleBtn.innerText = "Mode: 3 Weeks Focus";
   }
 
   const firstDayIndex = new Date(year, month, 1).getDay(); 
@@ -273,11 +274,14 @@ function renderMonthlyAgenda(today) {
   }).join('');
 }
 
-function renameAcct(id, val) { 
+async function renameAcct(id, val) { 
   const a = state.accounts.find(x => x.id === id); 
-  if (a) { a.name = val.trim(); save(); renderAll(); } 
+  if (a) { 
+    a.name = val.trim(); 
+    await saveAccountToDB(a);
+    if (typeof renderActivePage === 'function') renderActivePage(); 
+  } 
 }
-
 
 function openAccountEdit() {
   const container = document.getElementById('acct-edit-list');
@@ -297,12 +301,12 @@ function openAccountEdit() {
   `).join('');
 }
 
-function updateAcctBalance(id, val) {
+async function updateAcctBalance(id, val) {
   const a = state.accounts.find(x => x.id === id);
   if (a) { 
     a.balance = parseFloat(val) || 0; 
-    if (typeof save === 'function') save(); 
-    renderAll(); 
+    await saveAccountToDB(a);
+    if (typeof renderActivePage === 'function') renderActivePage(); 
   }
 }
 

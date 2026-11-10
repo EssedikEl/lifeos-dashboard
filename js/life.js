@@ -29,7 +29,7 @@ function renderMovements(){
   el.innerHTML = recent.map(t=>`
     <tr>
       <td>${t.date}</td>
-      <td style="color:var(--text);font-family:var(--font-sans)">${t.desc||t.cat}</td>
+      <td style="color:var(--text);font-family:var(--font-sans)">${escapeHtml(t.desc||t.cat)}</td>
       <td><span class="badge badge-blue">${acctName(t.acct)}</span></td>
       <td style="color:${t.type==='income'?'var(--green)':'var(--red)'}">${t.type==='income'?'+':'-'} ${fmt(t.amount)} €</td>
       <td>${fmt(t.balanceAfter)} €</td>
@@ -88,7 +88,7 @@ function populateLifeAccountSelects() {
   }
 }
 
-function addTransaction() {
+async function addTransaction() {
   const type = document.getElementById('tx-type').value;
   const date = document.getElementById('tx-date').value;
   const desc = document.getElementById('tx-desc').value.trim();
@@ -104,8 +104,26 @@ function addTransaction() {
   if (type === 'expense') acct.balance -= amount;
   else acct.balance += amount;
 
-  const tx = {
-    id: Date.now(),
+  // 1. Insert directly into Supabase
+  const { data, error } = await window.sbClient.from('transactions').insert({
+    user_id: window.currentUserId,
+    type: type,
+    date: date,
+    description: desc,
+    category: cat,
+    amount: amount,
+    account_id: acctId,
+    balance_after: acct.balance
+  }).select().single();
+
+  if (error) {
+    console.error(error);
+    return alert("Error saving transaction to cloud.");
+  }
+
+  // 2. Update local state with the new DB row
+  state.transactions.push({
+    id: data.id,
     type,
     date,
     desc,
@@ -113,11 +131,12 @@ function addTransaction() {
     amount,
     acct: acctId,
     balanceAfter: acct.balance
-  };
+  });
 
-  state.transactions.push(tx);
-  if (typeof save === 'function') save();
-  renderAll();
+  // Save the updated account balance to the DB
+  await saveAccountToDB(acct);
+  save();
+  if (typeof renderActivePage === 'function') renderActivePage();
 
   document.getElementById('tx-desc').value = '';
   document.getElementById('tx-amount').value = '';
@@ -139,7 +158,7 @@ function renderTransactions() {
   el.innerHTML = list.map(t => `
     <tr>
       <td>${t.date}</td>
-      <td>${t.desc || '—'}</td>
+      <td>${escapeHtml(t.desc) || '—'}</td>
       <td><span class="badge" style="background:var(--bg4)">${t.cat}</span></td>
       <td><span class="badge badge-blue">${acctName(t.acct)}</span></td>
       <td style="color:${t.type==='income'?'var(--green)':'var(--red)'}; font-weight:600">
@@ -150,24 +169,35 @@ function renderTransactions() {
   `).join('');
 }
 
-function deleteTransaction(id) {
+async function deleteTransaction(id) {
   const idx = state.transactions.findIndex(t => t.id === id);
   if (idx === -1) return;
+  
   const t = state.transactions[idx];
+
+  // 1. Delete from Supabase
+  const { error } = await window.sbClient.from('transactions').delete().eq('id', id);
+  if (error) return alert("Error deleting transaction from cloud.");
+
+  // 2. Revert account balance
   const acct = state.accounts.find(a => a.id === t.acct);
   if (acct) {
     if (t.type === 'expense') acct.balance += t.amount;
     else acct.balance -= t.amount;
+    await saveAccountToDB(acct);
   }
+
+  // 3. Remove from local state
   state.transactions.splice(idx, 1);
-  if (typeof save === 'function') save();
-  renderAll();
+  
+  save(); // Save the reverted balance to JSON
+  if (typeof renderActivePage === 'function') renderActivePage();
 }
 
 function renderBudgets() {
   const el = document.getElementById('budget-list');
   if (!el) return;
-  const currentMonth = new Date().toISOString().slice(0, 7);
+  const currentMonth = getCurrentMonthKey();
   const cats = Object.keys(state.budgets || {});
   
   if (!cats.length) {
@@ -184,7 +214,6 @@ function renderBudgets() {
     const pctUsed = Math.min(100, Math.round((spent / limit) * 100)) || 0;
     const overBudget = spent > limit;
 
-    // Choix de la couleur selon le niveau d'utilisation du budget
     let progressColor = 'var(--green)';
     if (overBudget) {
       progressColor = 'var(--red)';
@@ -196,9 +225,15 @@ function renderBudgets() {
       <div style="margin-bottom: 16px;">
         <div class="flex justify-between items-center" style="margin-bottom: 6px; font-size: 13px;">
           <div style="font-weight: 500; color: var(--text); font-family: var(--font-sans);">${cat}</div>
-          <div style="font-family: var(--font-mono); font-size: 12px; color: ${overBudget ? 'var(--red)' : 'var(--text2)'};">
-            ${fmt(spent)} / ${fmt(limit)} € (${pctUsed}%)
+          
+          <!-- NEW: Wrapper for amount and delete button -->
+          <div class="flex items-center gap8">
+            <div style="font-family: var(--font-mono); font-size: 12px; color: ${overBudget ? 'var(--red)' : 'var(--text2)'};">
+              ${fmt(spent)} / ${fmt(limit)} € (${pctUsed}%)
+            </div>
+            <button class="btn btn-sm btn-icon btn-red" onclick="deleteBudget('${cat}')" style="width: 22px; height: 22px; font-size: 11px; padding: 0;" title="Supprimer la limite">✕</button>
           </div>
+          
         </div>
         <div class="progress-bar" style="height: 6px; background: var(--bg4); border-radius: 4px; overflow: hidden;">
           <div class="progress-fill" style="width: ${pctUsed}%; height: 100%; background: ${progressColor}; border-radius: 4px; transition: width 0.3s ease;"></div>
@@ -208,14 +243,43 @@ function renderBudgets() {
   }).join('');
 }
 
-function addBudget() {
+async function addBudget() {
   const cat = document.getElementById('budget-cat').value;
   const limit = parseFloat(document.getElementById('budget-limit').value);
   if (isNaN(limit) || limit <= 0) return;
+
+  // Upsert means if the category exists, update it. If not, create it.
+  const { error } = await window.sbClient.from('budgets').upsert({
+    category: cat, 
+    user_id: window.currentUserId, 
+    limit_amount: limit
+  });
+
+  if (error) return alert("Error saving budget: " + error.message);
+
   state.budgets[cat] = limit;
   closeModal('modal-budget');
-  if (typeof save === 'function') save();
-  renderAll();
+  save();
+  if (typeof renderActivePage === 'function') renderActivePage();
+}
+
+async function deleteBudget(category) {
+  if (!confirm(`Supprimer la limite de budget pour "${category}" ?`)) return;
+
+  // 1. Delete from Supabase
+  const { error } = await window.sbClient
+    .from('budgets')
+    .delete()
+    .eq('category', category);
+
+  if (error) return alert("Erreur lors de la suppression du budget : " + error.message);
+
+  // 2. Remove from local state
+  delete state.budgets[category];
+  
+  save();
+  if (typeof renderActivePage === 'function') renderActivePage();
+  if (typeof showToast === 'function') showToast('✅ Limite de budget supprimée', 'success');
 }
 
 function populateMonthFilter() {
@@ -258,7 +322,7 @@ function renderSubs() {
   if (!state.subscriptions) state.subscriptions = [];
   if (!state.paidSubs) state.paidSubs = {};
 
-  const monthKey = new Date().toISOString().slice(0, 7);
+  const monthKey = getCurrentMonthKey();
   const today = new Date();
   const currentDay = today.getDate();
 
@@ -331,27 +395,25 @@ function renderSubs() {
   }
 }
 
-function addSubscription() {
+async function addSubscription() {
   const name = document.getElementById('sub-name').value.trim();
   const amount = parseFloat(document.getElementById('sub-amount').value);
-  const rDay = parseInt(document.getElementById('sub-renewal-day').value) || 1; // Forcer l'entier ici
+  const rDay = parseInt(document.getElementById('sub-renewal-day').value) || 1;
   const acct = document.getElementById('sub-account').value;
 
   if (!name || isNaN(amount) || !acct) return alert('Please fill in Name, Amount and Account');
 
-  const newSub = {
-    id: Date.now(),
-    name,
-    amount,
-    renewalDay: rDay, // Ajout natif dans l'infrastructure
-    acct,
-    active: true
-  };
+  const newSub = { id: Date.now(), name, amount, renewalDay: rDay, acct, active: true };
+
+  const { error } = await window.sbClient.from('subscriptions').insert({
+    id: newSub.id, user_id: window.currentUserId, name, amount, renewal_day: rDay, account_id: acct, active: true
+  });
+  if (error) return alert("Error saving subscription: " + error.message);
 
   state.subscriptions.push(newSub);
   closeModal('modal-sub');
-  if (typeof save === 'function') save();
-  renderAll();
+  save();
+  if (typeof renderActivePage === 'function') renderActivePage();
 
   document.getElementById('sub-name').value = '';
   document.getElementById('sub-amount').value = '';
@@ -373,7 +435,7 @@ function openSubEdit(id) {
 }
 
 // ENREGISTRER L'ÉDITION SANS PERDRE L'HISTORIQUE SUPABASE
-function saveSubEdit() {
+async function saveSubEdit() {
   const id = parseInt(document.getElementById('edit-sub-id').value);
   const s = state.subscriptions.find(x => x.id === id);
   if (!s) return;
@@ -385,70 +447,88 @@ function saveSubEdit() {
 
   if (!name || isNaN(amount)) return alert('Name and Amount are required');
 
-  s.name = name;
-  s.amount = amount;
-  s.renewalDay = rDay;
-  s.acct = acct;
+  s.name = name; s.amount = amount; s.renewalDay = rDay; s.acct = acct;
+
+  const { error } = await window.sbClient.from('subscriptions').update({
+    name, amount, renewal_day: rDay, account_id: acct
+  }).eq('id', id);
+  
+  if (error) return alert("Error updating subscription: " + error.message);
 
   closeModal('modal-sub-edit');
-  if (typeof save === 'function') save();
-  renderAll();
+  save();
+  if (typeof renderActivePage === 'function') renderActivePage();
 }
 
-function paySub(id){
+async function paySub(id){
   const s = state.subscriptions.find(x => x.id == id);
   if (!s) return;
-  const monthKey = new Date().toISOString().slice(0, 7);
+  const monthKey = getCurrentMonthKey();
   
+  // 1. Save payment to DB
+  const { error } = await window.sbClient.from('subscription_payments').insert({
+    user_id: window.currentUserId, subscription_id: id, month_key: monthKey
+  });
+  if (error && error.code !== '23505') return alert("Error saving payment status"); // Ignore duplicate errors
+
+  // 2. Update local state
   if (!state.paidSubs[monthKey]) state.paidSubs[monthKey] = [];
   state.paidSubs[monthKey].push(id);
 
+  // 3. Create transaction for the expense
   const acct = state.accounts.find(a => a.id === s.acct);
   if (acct) {
     acct.balance -= s.amount;
+    await saveAccountToDB(acct);
+    const txId = Date.now();
     state.transactions.push({
-      id: Date.now(),
-      type: 'expense',
-      date: new Date().toISOString().slice(0, 10),
-      desc: `[Sub] ${s.name}`,
-      cat: 'Entertainment',
-      amount: s.amount,
-      acct: s.acct,
-      balanceAfter: acct.balance
+      id: txId, type: 'expense', date: getLocalDateString(), desc: `[Sub] ${s.name}`,
+      cat: 'Entertainment', amount: s.amount, acct: s.acct, balanceAfter: acct.balance
+    });
+    
+    // Also save the transaction to the DB!
+    await window.sbClient.from('transactions').insert({
+      user_id: window.currentUserId, type: 'expense', date: getLocalDateString(),
+      description: `[Sub] ${s.name}`, category: 'Entertainment', amount: s.amount,
+      account_id: s.acct, balance_after: acct.balance
     });
   }
 
-  if (typeof save === 'function') save();
-  renderAll();
+  save();
+  if (typeof renderActivePage === 'function') renderActivePage();
 }
 
-function unpaySub(id) {
-  // 1. Récupérer le mois actuel au format YYYY-MM
-  const monthKey = new Date().toISOString().slice(0, 7);
+async function unpaySub(id) {
+  const monthKey = getCurrentMonthKey();
   
+  const { error } = await window.sbClient.from('subscription_payments')
+    .delete().eq('subscription_id', id).eq('month_key', monthKey);
+  if (error) return alert("Error removing payment status");
+
   if (state.paidSubs && state.paidSubs[monthKey]) {
-    // 2. Filtrer la liste pour retirer cet abonnement du mois en cours
     state.paidSubs[monthKey] = state.paidSubs[monthKey].filter(subId => subId != id);
-    
-    // 3. Sauvegarder et rafraîchir l'interface
-    if (typeof save === 'function') save();
-    renderAll();
-    console.log(`🔓 L'abonnement ${id} est repassé en impayé pour ce mois.`);
+    save();
+    if (typeof renderActivePage === 'function') renderActivePage();
   }
 }
 
-function toggleSubActive(id) {
+async function toggleSubActive(id) {
   const s = state.subscriptions.find(x => x.id === id);
   if (s) {
     s.active = !s.active;
-    if (typeof save === 'function') save();
-    renderAll();
+    await window.sbClient.from('subscriptions').update({ active: s.active }).eq('id', id);
+    save();
+    if (typeof renderActivePage === 'function') renderActivePage();
   }
 }
 
-function deleteSub(id) {
-  if (!confirm('Delete this subscription permanentely?')) return;
+async function deleteSub(id) {
+  if (!confirm('Delete this subscription permanently?')) return;
+  
+  const { error } = await window.sbClient.from('subscriptions').delete().eq('id', id);
+  if (error) return alert("Error deleting subscription");
+
   state.subscriptions = state.subscriptions.filter(x => x.id !== id);
-  if (typeof save === 'function') save();
-  renderAll();
+  save();
+  if (typeof renderActivePage === 'function') renderActivePage();
 }

@@ -29,7 +29,11 @@ Deno.serve(async (req) => {
   const jwt = authHeader?.replace("Bearer ", "");
   if (!jwt) return json({ error: "Unauthorized" }, 401);
 
-  const supabaseAuth = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  // Use the authenticated client so RLS policies apply
+  const supabaseAuth = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+    global: { headers: { Authorization: `Bearer ${jwt}` } }
+  });
+  
   const { data: userData, error: userError } = await supabaseAuth.auth.getUser(jwt);
   if (userError || !userData?.user) return json({ error: "Unauthorized" }, 401);
 
@@ -45,63 +49,64 @@ Deno.serve(async (req) => {
 
     const today = new Date().toISOString().slice(0, 10);
 
-    const systemPrompt = `Tu es un assistant qui convertit une phrase en français en une action structurée pour une app de gestion personnelle. Date d'aujourd'hui: ${today}.
+    // 1. Fetch data for context (Q&A mode)
+    const [accounts, txs, trades, todos] = await Promise.all([
+      supabaseAuth.from("accounts").select("name, balance"),
+      supabaseAuth.from("transactions").select("type, amount, category, description, date").order("date", { ascending: false }).limit(30),
+      supabaseAuth.from("trades").select("side, pair, amount, price, total, sold_by_id"),
+      supabaseAuth.from("todos").select("title, type, date, done").eq("done", false).limit(10)
+    ]);
 
+    const contextStr = `
+    DONNÉES ACTUELLES DE L'UTILISATEUR:
+    - Comptes: ${JSON.stringify(accounts.data)}
+    - Dernières 30 transactions: ${JSON.stringify(txs.data)}
+    - Trades Crypto (positions ouvertes = sold_by_id null): ${JSON.stringify(trades.data)}
+    - Tâches à venir: ${JSON.stringify(todos.data)}
+    `;
+
+    const systemPrompt = `Tu es LifeOS AI, un assistant personnel et financier. Date d'aujourd'hui: ${today}.
+    
+    ${contextStr}
+
+    Tu dois choisir entre 2 modes:
+    MODE 1: Répondre à une question de l'utilisateur (ex: "Combien j'ai dépensé en Dining ?", "Quel est mon solde ?"). 
+    Si c'est une question, utilise les données ci-dessus pour répondre de manière précise et conversationnelle en français.
+    Retourne: {"action":"chat","reply":"Ta réponse ici"}
+
+    MODE 2: Ajouter des données (dépense, virement, tâche, objectif).
     Actions possibles:
-
-    1. add_transaction — une dépense ou un revenu unique sur un compte.
-      Champs:
-      - type ("expense" pour une dépense, "income" pour un revenu/salaire/gain, obligatoire)
-      - amount (nombre positif, obligatoire)
-      - desc (texte court, obligatoire)
-      - category (une seule valeur parmi: Groceries, Dining, Transport, Entertainment, Utilities, Salary, Income, Other)
-      - date (format YYYY-MM-DD, aujourd'hui par défaut si non précisé)
-
-    2. transfer — un virement/transfert d'argent entre deux comptes.
-      Champs:
-      - amount (nombre positif, obligatoire)
-      - from_account (nom du compte source si mentionné, sinon vide)
-      - to_account (nom du compte destinataire si mentionné, sinon vide)
-      - desc (texte court, ex: "Virement épargne", obligatoire)
-      - date (format YYYY-MM-DD, aujourd'hui par défaut si non précisé)
-
+    1. add_transaction — une dépense ou un revenu unique.
+      Champs: type ("expense" ou "income"), amount (nombre), desc (texte), category (Groceries, Dining, Transport, Entertainment, Utilities, Salary, Income, Other), date (YYYY-MM-DD).
+    2. transfer — un virement entre comptes.
+      Champs: amount (nombre), from_account (texte), to_account (texte), desc (texte), date (YYYY-MM-DD).
     3. add_task — une tâche ou un rendez-vous.
-      Champs:
-      - title (texte court, obligatoire)
-      - type (une seule valeur parmi: Task, Meeting)
-      - date (format YYYY-MM-DD, aujourd'hui par défaut si non précisé)
-      - time (format HH:MM sur 24h, vide si non précisé)
+      Champs: title (texte), type ("Task" ou "Meeting"), date (YYYY-MM-DD), time (HH:MM ou vide).
+    4. add_goal — un objectif d'épargne.
+      Champs: title (texte), target_amount (nombre), current_amount (nombre), target_date (YYYY-MM-DD ou vide).
 
-    4. add_goal — un objectif d'épargne ou financier.
-      Champs:
-      - title (texte court, obligatoire, ex: "Voyage au Japon")
-      - target_amount (nombre positif, montant cible à atteindre, obligatoire)
-      - current_amount (nombre positif, montant déjà mis de côté, 0 par défaut)
-      - target_date (format YYYY-MM-DD, date limite si mentionnée, sinon vide)
+    Si tu ne comprends pas ou s'il manque des infos cruciales, retourne:
+    {"action":"unknown","reason":"Explication en français"}
 
-    Si la phrase ne correspond clairement à aucune de ces actions, ou s'il manque une information essentielle (comme un montant), réponds avec action "unknown" et un champ reason expliquant brièvement pourquoi en français.
-
-    Réponds UNIQUEMENT avec un objet JSON valide, sans texte autour, selon un de ces cinq formats exacts:
+    Réponds UNIQUEMENT avec un objet JSON valide, sans texte autour, selon un de ces formats exacts:
+    {"action":"chat","reply":""}
     {"action":"add_transaction","type":"expense","amount":0,"desc":"","category":"","date":""}
     {"action":"transfer","amount":0,"from_account":"","to_account":"","desc":"","date":""}
     {"action":"add_task","title":"","type":"","date":"","time":""}
     {"action":"add_goal","title":"","target_amount":0,"current_amount":0,"target_date":""}
     {"action":"unknown","reason":""}
 
-    Phrase à analyser: "${text}"`;
+    Phrase de l'utilisateur: "${text}"`;
 
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 8000);
 
-    // Modèle actif gemini-2.5-flash avec clé transmise en paramètre URL
-    // Modèle actif standard
-    const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite:generateContent?key=${GEMINI_API_KEY}`;
+    // Utilisation de ton modèle Gemini existant
+    const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${GEMINI_API_KEY}`;
 
     const geminiRes = await fetch(geminiUrl, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json"
-      },
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         contents: [{ parts: [{ text: systemPrompt }] }],
         generationConfig: { responseMimeType: "application/json" }
