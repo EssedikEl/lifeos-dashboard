@@ -4,6 +4,11 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>LifeOS - Dashboard</title>
+  <link rel="manifest" href="manifest.json">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="LifeOS">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
   <link rel="stylesheet" href="css/style.css">
   <link rel="stylesheet" href="css/pro.css">
   <style>
@@ -924,5 +929,16 @@
   <script src="js/candidatures.js"></script>
   <script src="js/ai-assistant.js"></script>
   <script src="js/monthly_report.js"></script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('sw.js').then(reg => {
+          console.log('✅ PWA Service Worker registered', reg);
+        }).catch(err => {
+          console.error('❌ Service Worker registration failed', err);
+        });
+      });
+    }
+  </script>
 </body>
 </html>

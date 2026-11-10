@@ -1,29 +1,31 @@
 // sw.js — LifeOS service worker
-// Stratégie: "network-first" pour tout ce qui est mis en cache — l'app est
-// en développement actif, donc on privilégie toujours la version la plus
-// récente quand la connexion est là, et on ne retombe sur le cache que
-// hors-ligne. Les appels Supabase ne sont JAMAIS interceptés: on ne veut
-// ni servir de données périmées, ni risquer de bloquer une écriture.
 
-const CACHE_NAME = 'lifeos-cache-v1';
+const CACHE_NAME = 'lifeos-cache-v2'; // On change la version pour forcer la mise à jour
 
 const APP_SHELL = [
   './',
   './index.html',
+  './manifest.json',
   './css/style.css',
-  './js/app.js',
+  './css/pro.css',
+  './js/chart_theme.js',
   './js/auth.js',
   './js/supabase.js',
+  './js/app.js',
   './js/overview.js',
   './js/life.js',
+  './js/goals.js',
   './js/trading.js',
   './js/dca.js',
   './js/dca_chart.js',
   './js/inventories.js',
   './js/tasks.js',
-  './js/notion_sync.js',
   './js/portfolio_chart.js',
-  './manifest.json',
+  './js/networth.js',
+  './js/acurast.js',
+  './js/candidatures.js',
+  './js/ai-assistant.js',
+  './js/monthly_report.js',
   './icons/icon-192.png',
   './icons/icon-512.png'
 ];
@@ -49,10 +51,8 @@ self.addEventListener('activate', event => {
 self.addEventListener('fetch', event => {
   const req = event.request;
 
-  // Ne jamais intercepter Supabase (données live + auth) — toujours réseau direct.
-  if (req.url.includes('supabase.co')) return;
-
-  // Ne jamais intercepter les requêtes non-GET (POST/PATCH/etc.)
+  // Ne jamais intercepter Supabase, Gemini, etc.
+  if (req.url.includes('supabase.co') || req.url.includes('googleapis.com')) return;
   if (req.method !== 'GET') return;
 
   event.respondWith(
