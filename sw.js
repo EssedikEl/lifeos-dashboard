@@ -27,7 +27,10 @@ const APP_SHELL = [
   './js/ai-assistant.js',
   './js/monthly_report.js',
   './icons/icon-192.png',
+  './js/theme.js',
+  './js/weather.js',
   './icons/icon-512.png'
+  
 ];
 
 self.addEventListener('install', event => {
