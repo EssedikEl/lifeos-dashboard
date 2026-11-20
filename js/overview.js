@@ -45,7 +45,7 @@ function renderAccountCards() {
       <div class="stat-val pos">$${fmt(cryptoValue + (state.usdcLongBalance || 0) + (state.usdcShortBalance || 0))}</div>
       <div class="stat-sub">Live valuation</div>
     </div>
-    <div class="stat" style="border: 3px solid var(--text)">
+    <div class="stat" style="border: 1px solid var(--text)">
       <div class="stat-label">TOTAL CASH</div>
       <div class="stat-val pos">${fmt(totalCash)} €</div>
       <div class="stat-sub">Banks + Cash</div>

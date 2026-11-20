@@ -9,8 +9,8 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="LifeOS">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
-  <link rel="stylesheet" href="css/style.css">
-  <link rel="stylesheet" href="css/pro.css">
+  <link rel="stylesheet" href="css/style.css?v=6">
+  <link rel="stylesheet" href="css/pro.css?v=6">
   <style>
     .agenda-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; text-align: center; }
     .agenda-header-day { font-size: 10px; font-weight: 600; color: var(--text3); text-transform: uppercase; padding: 4px 0; }
@@ -46,48 +46,12 @@
     .dca-hold { background: var(--bg4); color: var(--text2); border: 1px solid var(--border2); }
     .dca-profit { background: var(--red-bg); color: var(--red); border: 1px solid var(--red2); }
 
-    /* --- Dropdown Menu System --- */
-    .dropdown-container {
-      position: relative;
-      margin-left: auto;
-    }
-    .dropdown-menu {
-      display: none;
-      position: absolute;
-      right: 0;
-      top: 100%;
-      margin-top: 8px;
-      background: var(--bg2);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      box-shadow: 0 8px 24px rgba(0,0,0,0.4);
-      z-index: 1000;
-      min-width: 180px;
-      overflow: hidden;
-      flex-direction: column;
-    }
-    .dropdown-menu.show {
-      display: flex;
-    }
-    .dropdown-item {
-      padding: 12px 16px;
-      text-align: left;
-      background: none;
-      border: none;
-      color: var(--text);
-      font-size: 13px;
-      font-weight: 500;
-      cursor: pointer;
-      width: 100%;
-      border-bottom: 1px solid var(--bg3);
-      transition: background 0.2s ease;
-    }
-    .dropdown-item:last-child {
-      border-bottom: none;
-    }
-    .dropdown-item:hover {
-      background: var(--bg4);
-    }
+    .dropdown-container { position: relative; margin-left: auto; }
+    .dropdown-menu { display: none; position: absolute; right: 0; top: 100%; margin-top: 8px; background: var(--bg2); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,0.4); z-index: 1000; min-width: 180px; overflow: hidden; flex-direction: column; }
+    .dropdown-menu.show { display: flex; }
+    .dropdown-item { padding: 12px 16px; text-align: left; background: none; border: none; color: var(--text); font-size: 13px; font-weight: 500; cursor: pointer; width: 100%; border-bottom: 1px solid var(--bg3); transition: background 0.2s ease; }
+    .dropdown-item:last-child { border-bottom: none; }
+    .dropdown-item:hover { background: var(--bg4); }
   </style>
 </head>
 <body>
@@ -112,19 +76,13 @@
     <div class="nav-tab" onclick="showPage('candidatures')">Candidatures</div>
     <div class="nav-tab" onclick="showPage('acurast')">Acurast</div>
     
-    <div class="dropdown-container">
-      <button class="btn btn-sm" style="background: var(--bg3); border: 1px solid var(--border);" onclick="toggleSysMenu(event)">
-        System ▾
-      </button>
-      <div id="sys-menu" class="dropdown-menu">
-        <button class="dropdown-item" onclick="load(true)">Pull Cloud Data</button>
-        <button class="dropdown-item" onclick="generateMonthlyReport()">Generate a monthly report</button>
-        <button class="dropdown-item" onclick="setTheme('default')">🎨 Theme: Default</button>
-        <button class="dropdown-item" onclick="setTheme('light')">☀️ Theme: Light Mode</button>
-        <button class="dropdown-item" onclick="setTheme('oled')">🌑 Theme: Midnight Black</button>
-        <div style="height: 1px; background: var(--border); margin: 4px 0;"></div>
-        <button class="dropdown-item" style="color: var(--red);" onclick="signOutLifeOS()">Sign Out</button>
+    <div id="weather-widget" style="display:none; margin-top: auto; padding: 12px; background: var(--bg3); border: 1px solid var(--border); border-radius: 10px; flex-direction: column; gap: 4px;">
+      <div class="flex items-center gap8">
+          <div id="weather-icon" style="font-size: 20px;">☀️</div>
+          <div id="weather-temp" style="font-size: 16px; font-weight: 600; font-family: var(--font-mono);">--°C</div>
       </div>
+      <div id="weather-desc" style="font-size: 11px; color: var(--text2);">Chargement...</div>
+      <div id="weather-city" style="font-size: 10px; color: var(--text3);">...</div>
     </div>
   </div>
 
@@ -137,26 +95,30 @@
             <div style="font-size:22px;font-weight:700;letter-spacing:-0.5px">Net Worth Overview</div>
             <div class="text-muted" style="font-size:13px;margin-top:3px">Your financials at a glance</div>
           </div>
-          <button class="btn btn-green" onclick="openModal('modal-account-edit')">Edit Accounts</button>
+          
+          <div class="flex items-center gap8">
+            <div class="dropdown-container" style="position: relative; margin-left: 0;">
+              <button class="btn btn-green" onclick="toggleSysMenu(event)">
+                System ▾
+              </button>
+              <div id="sys-menu" class="dropdown-menu" style="right: 0; left: auto; top: 100%; bottom: auto; margin-top: 4px;">
+                <button class="dropdown-item" onclick="load(true)">Pull Cloud Data</button>
+                <button class="dropdown-item" onclick="generateMonthlyReport()">Generate a monthly report</button>
+                <button class="dropdown-item" onclick="setTheme('default')">🎨 Theme: Default</button>
+                <button class="dropdown-item" onclick="setTheme('light')">☀️ Theme: Light Mode</button>
+                <button class="dropdown-item" onclick="setTheme('oled')">🌑 Theme: Midnight Black</button>
+                <div style="height: 1px; background: var(--border); margin: 4px 0;"></div>
+                <button class="dropdown-item" style="color: var(--red);" onclick="signOutLifeOS()">Sign Out</button>
+              </div>
+            </div>
+            <button class="btn btn-green" onclick="openModal('modal-account-edit')">Edit Accounts</button>
+          </div>
         </div>
 
-        <!-- Weather Widget -->
-        <div id="weather-widget" class="card mb16" style="display:none; padding: 16px 20px; align-items: center; justify-content: space-between; gap: 16px;">
-          <div class="flex items-center gap12">
-            <div id="weather-icon" style="font-size: 32px;">☀️</div>
-            <div>
-              <div id="weather-temp" style="font-size: 20px; font-weight: 700; font-family: var(--font-mono);">--°C</div>
-              <div id="weather-desc" style="font-size: 12px; color: var(--text2);">Chargement...</div>
-            </div>
-          </div>
-          <div style="text-align: right; font-size: 12px; color: var(--text3);">
-            <div id="weather-city">Localisation...</div>
-          </div>
-        </div>
+        <div class="grid6 mb16" id="account-cards"></div>
         
         <div class="nw-hero" id="networth-hero"></div>
 
-        <div class="grid6 mb16" id="account-cards"></div>
 
         <div class="mb16">
           <div class="sec-head">
@@ -343,12 +305,16 @@
           <div class="sec-head"><div class="sec-title">Add Trade</div></div>
           <div class="card">
             <div class="form-row cols3">
-              <div class="form-group"><div class="form-label">Side</div>
-                <select id="trade-side" onchange="toggleSellField()">
-                  <option value="buy">BUY</option><option value="sell">SELL</option>
+              <div class="form-group">
+                <div class="form-label">Side</div>
+                <select id="trade-side" onchange="toggleTradeFields()">
+                  <option value="buy">BUY</option>
+                  <option value="sell">SELL</option>
+                  <option value="add">ADD (Dépôt €)</option>
                 </select>
               </div>
-              <div class="form-group"><div class="form-label">Terme</div>
+              <div class="form-group" id="term-group">
+                <div class="form-label">Terme</div>
                 <select id="trade-term">
                   <option value="long">Long terme</option>
                   <option value="short">Court terme</option>
@@ -356,26 +322,38 @@
               </div>
               <div class="form-group"><div class="form-label">Date</div><input type="date" id="trade-date"></div>
             </div>
+
+            <!-- CHAMPS DEPOT (Affichés uniquement si ADD est sélectionné) -->
+            <div id="deposit-fields" class="form-row" style="display:none;">
+              <div class="form-group">
+                <div class="form-label">Montant (€)</div>
+                <input type="number" id="trade-euro-amount" placeholder="100.00" step="0.01">
+              </div>
+            </div>
             
-            <div id="sell-link-row" class="form-row" style="display:none">
-              <div class="form-group"><div class="form-label">Link to BUY Trade ID</div>
-                <select id="trade-link-buy" onchange="autoFillSellInfo()"><option value="">— Select open BUY position —</option></select>
+            <!-- CHAMPS CRYPTO (Cachés si ADD est sélectionné) -->
+            <div id="crypto-fields">
+              <div id="sell-link-row" class="form-row" style="display:none">
+                <div class="form-group"><div class="form-label">Link to BUY Trade ID</div>
+                  <select id="trade-link-buy" onchange="autoFillSellInfo()"><option value="">— Select open BUY position —</option></select>
+                </div>
+              </div>
+
+              <div class="form-row cols2">
+                <div class="form-group"><div class="form-label">Pair (e.g. BTC-USDC)</div><input type="text" id="trade-pair" placeholder="BTC-USDC" style="text-transform:uppercase" oninput="prefillTermForPair()"></div>
+                <div class="form-group"><div class="form-label">Amount (crypto)</div><input type="number" id="trade-amount" placeholder="0.001" step="any" oninput="calcFromTotal()"></div>
+              </div>
+              <div class="form-row cols3">
+                <div class="form-group"><div class="form-label">Price (USDC)</div><input type="number" id="trade-price" placeholder="0.00" step="any" oninput="calcTotal()"></div>
+                <div class="form-group"><div class="form-label">Fees (USDC)</div><input type="number" id="trade-fees" placeholder="0.00" step="any" value="0" oninput="calcTotal()"></div>
+                <div class="form-group"><div class="form-label">Total (USDC)</div><input type="number" id="trade-total" placeholder="0.00" step="any" oninput="calcTotal()"></div>
+              </div>
+              <div class="form-row">
+                <div class="form-group"><div class="form-label">Notes (optional)</div><input type="text" id="trade-notes" placeholder="Strategy, target..."></div>
               </div>
             </div>
 
-            <div class="form-row cols2">
-              <div class="form-group"><div class="form-label">Pair (e.g. BTC-USDC)</div><input type="text" id="trade-pair" placeholder="BTC-USDC" style="text-transform:uppercase" oninput="prefillTermForPair()"></div>
-              <div class="form-group"><div class="form-label">Amount (crypto)</div><input type="number" id="trade-amount" placeholder="0.001" step="any" oninput="calcFromTotal()"></div>
-            </div>
-            <div class="form-row cols3">
-              <div class="form-group"><div class="form-label">Price (USDC)</div><input type="number" id="trade-price" placeholder="0.00" step="any" oninput="calcTotal()"></div>
-              <div class="form-group"><div class="form-label">Fees (USDC)</div><input type="number" id="trade-fees" placeholder="0.00" step="any" value="0" oninput="calcTotal()"></div>
-              <div class="form-group"><div class="form-label">Total (USDC)</div><input type="number" id="trade-total" placeholder="0.00" step="any" oninput="calcTotal()"></div>
-            </div>
-            <div class="form-row">
-              <div class="form-group"><div class="form-label">Notes (optional)</div><input type="text" id="trade-notes" placeholder="Strategy, target..."></div>
-            </div>
-            <button class="btn btn-green w100" onclick="addTrade()">Add Trade</button>
+            <button class="btn btn-green w100" id="trade-submit-btn" onclick="addTrade()">Add Trade</button>
           </div>
         </div>
         
@@ -412,16 +390,11 @@
           <div class="sec-title">Assistant DCA Intelligent</div>
         </div>
 
-        <!-- Poches de liquidité -->
         <div class="grid2 mb16" id="dca-pockets"></div>
 
-        <!-- Zone du Graphique -->
         <div class="mb16" style="background: rgba(255, 255, 255, 0.02); border: 1px solid rgba(255, 255, 255, 0.05); border-radius: 8px; padding: 16px;">
-          
-          <!-- Dropdown centré -->
           <div style="display: flex; justify-content: center; margin-bottom: 16px;">
             <select id="dca-chart-pair" onchange="renderDcaTimelineChart()" style="padding: 6px 16px; font-size: 13px; font-weight: 600; border-radius: 6px; background: #1e1e24; color: #fff; border: 1px solid rgba(255, 255, 255, 0.15); cursor: pointer; outline: none; width: auto; text-align: center;">
-              <!-- Dynamique -->
             </select>
           </div>
 
@@ -437,7 +410,6 @@
           </div>
         </div>
 
-        <!-- Signaux d'achat et de vente -->
         <div id="dca-buy-signals" class="mb16"></div>
         <div id="dca-sell-signals"></div>
       </div>
@@ -477,6 +449,33 @@
           <table>
             <thead><tr><th>BUY ID</th><th>Date Buy</th><th>Date Sell</th><th>Pair</th><th>Amount</th><th>Buy Price</th><th>Sell Price</th><th>Total Fees</th><th>Invested</th><th>Returned</th><th>P&L</th><th>ROI</th><th></th></tr></thead>
             <tbody id="closed-trades"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Historique des Dépôts USDC -->
+      <div class="card mt16">
+        <div class="sec-head" style="flex-wrap: wrap; gap: 12px;">
+          <div class="sec-title">Historique des Dépôts (Fiat → USDC)</div>
+          <div class="flex items-center gap4" style="font-size: 11px; color: var(--text2);">
+            <span>From:</span>
+            <input type="date" id="filter-dep-start" style="width:auto; font-size:11px; padding: 4px 8px;" onchange="renderUsdcDeposits()">
+            <span>To:</span>
+            <input type="date" id="filter-dep-end" style="width:auto; font-size:11px; padding: 4px 8px;" onchange="renderUsdcDeposits()">
+            <button class="btn btn-sm" style="padding: 4px 8px; font-size: 11px;" onclick="clearDepositFilters()">Clear</button>
+          </div>
+        </div>
+        <div class="tbl-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Montant (€)</th>
+                <th style="width:40px;"></th>
+              </tr>
+            </thead>
+            <tbody id="usdc-deposits-list"></tbody>
+            <tfoot id="usdc-deposits-total" style="font-weight: 600; background: var(--bg2);"></tfoot>
           </table>
         </div>
       </div>
@@ -684,7 +683,6 @@
       </div>
 
       <div class="grid4 mb16" id="acu-wallet-cards">
-        <!-- Cards will be generated by JS -->
       </div>
 
       <div class="card">
@@ -902,7 +900,6 @@
       </div>
     </div>
 
-  <!-- Modal Bilan Mensuel Intelligent -->
   <div class="modal-overlay" id="modal-monthly-report">
     <div class="modal" style="max-width: 680px;">
       <div class="modal-title">
@@ -915,12 +912,10 @@
     </div>
   </div>
 
-  <!-- AI Chat Reply Modal -->
   <div class="modal-overlay" id="modal-ai-chat">
     <div class="modal">
       <div class="modal-title">🤖 Assistant LifeOS <button class="modal-close" onclick="closeModal('modal-ai-chat')">✕</button></div>
       <div id="ai-chat-reply" style="font-size:14px; line-height:1.6; color:var(--text); background:var(--bg3); padding:16px; border-radius:8px; border:1px solid var(--border);">
-        <!-- AI response goes here -->
       </div>
       <button class="btn btn-green w100 mt16" onclick="closeModal('modal-ai-chat')">Fermer</button>
     </div>

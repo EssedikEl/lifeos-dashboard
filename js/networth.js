@@ -1,10 +1,4 @@
-// js/networth.js — Net worth hero (animated total + history chart + per-account breakdown)
-//
-// Net worth = bank accounts + cash only (crypto stays on the Trading page).
-// History is rebuilt from your transactions: balance on day D = current balance
-// minus every transaction dated after D. No extra database or API needed.
-// (A manual balance correction in "Edit Accounts" is not a transaction, so older
-// days can be slightly off if you ever made one.)
+// js/networth.js
 
 const NW = { range: 30, shown: null, draw: true };
 
@@ -37,17 +31,18 @@ function nwSeries(cashNow) {
 
 function nwChartHtml(pts) {
   if (pts.length < 2) return '<div class="nw-empty">Not enough activity yet to draw a chart.</div>';
-  const W = 600, H = 170, pad = 8, cls = NW.draw ? ' draw' : '';
+  const W = 600, H = 300, pad = 8, cls = NW.draw ? ' draw' : '';
   const vs = pts.map(p => p.v), min = Math.min(...vs), max = Math.max(...vs), span = (max - min) || 1;
   const lo = min - span * .12, hi = max + span * .12;
   const x = i => pad + i * (W - 2 * pad) / (pts.length - 1);
   const y = v => H - pad - (v - lo) / (hi - lo) * (H - 2 * pad);
   const line = pts.map((p, i) => (i ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(p.v).toFixed(1)).join(' ');
   const area = `${line} L${x(pts.length - 1).toFixed(1)} ${H} L${x(0).toFixed(1)} ${H} Z`;
-  return `<svg viewBox="0 0 ${W} ${H}" class="nw-svg">
+  
+  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" class="nw-svg">
     <defs><linearGradient id="nwg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--accent);stop-opacity:.28"/><stop offset="1" style="stop-color:var(--accent);stop-opacity:0"/></linearGradient></defs>
     <path d="${area}" fill="url(#nwg)" class="nw-area${cls}"/>
-    <path d="${line}" pathLength="1" class="nw-line${cls}" fill="none" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>
+    <path d="${line}" pathLength="1" class="nw-line${cls}" fill="none" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
     <line id="nw-cursor" y1="0" y2="${H}" stroke-dasharray="3 4" opacity="0"/>
     <circle id="nw-dot" r="5" stroke-width="2" cx="${x(pts.length - 1).toFixed(1)}" cy="${y(pts[pts.length - 1].v).toFixed(1)}"/>
   </svg><div id="nw-tip" class="nw-tip"></div>`;

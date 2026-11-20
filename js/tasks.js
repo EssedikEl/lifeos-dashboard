@@ -61,10 +61,13 @@ function renderTodoList() {
       <td style="font-family:var(--font-mono);">${item.date}</td>
       <td style="font-family:var(--font-mono);">${item.time}</td>
       <td>
-        <button class="btn btn-sm btn-icon btn-red" onclick="deleteTodoItem(${item.id})">✕</button>
+        <div class="flex gap4">
+          ${!item.done ? `<button class="btn btn-sm btn-icon" style="background:var(--bg3); border:1px solid var(--border);" onclick="rescheduleTodoItem(${item.id})" title="Reporter à demain">📅</button>` : ''}
+          <button class="btn btn-sm btn-icon btn-red" onclick="deleteTodoItem(${item.id})">✕</button>
+        </div>
       </td>
     </tr>
-  `).join('') || '<tr><td colspan="6" style="text-align:center; padding:20px; color:var(--text3)">No active tasks or meetings scheduled</td></tr>';
+  `).join('') || '<tr><td colspan="6" style="text-align:center; padding:20px; color:var(--text3)">Aucune tâche ou réunion active</td></tr>';
 }
 
 async function toggleTodoDone(id) {
@@ -162,6 +165,34 @@ function getDaysUntilBirthday(birthDateStr, today) {
   
   const diffTime = nextBday - today;
   return Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+}
+
+async function rescheduleTodoItem(id) {
+  const item = state.todos.find(t => t.id === id);
+  if (!item) return;
+
+  // On calcule le lendemain de la date de la tâche, et non le lendemain d'aujourd'hui
+  const taskDate = new Date(item.date + 'T12:00:00'); // On fixe à midi pour éviter les bugs de fuseau horaire
+  taskDate.setDate(taskDate.getDate() + 1);
+  
+  // On reformate la date en YYYY-MM-DD
+  const yyyy = taskDate.getFullYear();
+  const mm = String(taskDate.getMonth() + 1).padStart(2, '0');
+  const dd = String(taskDate.getDate()).padStart(2, '0');
+  const nextDayIso = `${yyyy}-${mm}-${dd}`;
+
+  if (!confirm(`Reporter "${item.title}" au ${nextDayIso} ?`)) return;
+
+  // Mettre à jour dans Supabase
+  const { error } = await window.sbClient.from('todos').update({ date: nextDayIso }).eq('id', id);
+  if (error) return alert("Erreur lors du report de la tâche : " + error.message);
+
+  // Mettre à jour l'état local
+  item.date = nextDayIso;
+
+  save();
+  if (typeof renderActivePage === 'function') renderActivePage();
+  if (typeof showToast === 'function') showToast(`✅ Tâche reportée au ${nextDayIso}`, "success");
 }
 
 async function deleteBirthdayItem(id) {

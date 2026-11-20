@@ -156,7 +156,8 @@ function renderAll() {
 const FILTER_IDS = [
   'filter-month', 'filter-type',
   'filter-trade-pair', 'filter-trade-start', 'filter-trade-end',
-  'filter-inv-paid', 'filter-inv-start', 'filter-inv-end'
+  'filter-inv-paid', 'filter-inv-start', 'filter-inv-end',
+  'filter-dep-start', 'filter-dep-end'
 ];
 
 function getSavedFilters() {

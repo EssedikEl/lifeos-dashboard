@@ -1,6 +1,6 @@
 // sw.js — LifeOS service worker
 
-const CACHE_NAME = 'lifeos-cache-v2'; // On change la version pour forcer la mise à jour
+const CACHE_NAME = 'lifeos-cache-v8';
 
 const APP_SHELL = [
   './',
@@ -26,11 +26,10 @@ const APP_SHELL = [
   './js/candidatures.js',
   './js/ai-assistant.js',
   './js/monthly_report.js',
-  './icons/icon-192.png',
   './js/theme.js',
   './js/weather.js',
+  './icons/icon-192.png',
   './icons/icon-512.png'
-  
 ];
 
 self.addEventListener('install', event => {
@@ -54,7 +53,6 @@ self.addEventListener('activate', event => {
 self.addEventListener('fetch', event => {
   const req = event.request;
 
-  // Ne jamais intercepter Supabase, Gemini, etc.
   if (req.url.includes('supabase.co') || req.url.includes('googleapis.com')) return;
   if (req.method !== 'GET') return;
 

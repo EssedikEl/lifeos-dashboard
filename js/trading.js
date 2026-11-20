@@ -62,12 +62,33 @@ function calcEditTotal(){
   }
 }
 
-function toggleSellField(){
-  const isSell = document.getElementById('trade-side').value === 'sell';
-  const row = document.getElementById('sell-link-row');
-  if (row) row.style.display = isSell ? 'block' : 'none';
+function toggleTradeFields(){
+  const side = document.getElementById('trade-side').value;
+  const isSell = side === 'sell';
+  const isAdd = side === 'add';
+
+  // Afficher/Masquer le lien vers un BUY
+  document.getElementById('sell-link-row').style.display = isSell ? 'block' : 'none';
   if (isSell) populateBuyLinks();
-  calcTotal();
+
+  // Cacher le Terme si on est en mode ADD
+  document.getElementById('term-group').style.display = isAdd ? 'none' : 'flex';
+
+  // Afficher les champs spécifiques
+  document.getElementById('deposit-fields').style.display = isAdd ? 'flex' : 'none';
+  document.getElementById('crypto-fields').style.display = isAdd ? 'none' : 'block';
+
+  // Changer l'apparence du bouton principal
+  const btn = document.getElementById('trade-submit-btn');
+  if (isAdd) {
+    btn.textContent = '+ Ajouter le Dépôt (€)';
+    btn.className = 'btn btn-blue w100';
+  } else {
+    btn.textContent = 'Add Trade';
+    btn.className = 'btn btn-green w100';
+  }
+
+  if (!isAdd) calcTotal();
 }
 
 function populateBuyLinks(){
@@ -92,6 +113,30 @@ function autoFillSellInfo(){
 async function addTrade(){
   const side = document.getElementById('trade-side').value;
   const date = document.getElementById('trade-date').value;
+
+  // --- GESTION DU DEPOT (ADD) ---
+  if (side === 'add') {
+    const amount = parseFloat(document.getElementById('trade-euro-amount').value);
+    if (!date || isNaN(amount) || amount <= 0) return alert('Veuillez remplir la Date et le Montant en €.');
+
+    const { data, error } = await window.sbClient.from('usdc_deposits').insert({
+      user_id: window.currentUserId, date, amount
+    }).select().single();
+
+    if (error) return alert("Erreur lors de l'ajout du dépôt : " + error.message);
+
+    if (!state.usdcDeposits) state.usdcDeposits = [];
+    state.usdcDeposits.push({ id: data.id, date, amount });
+    state.usdcDeposits.sort((a, b) => b.date.localeCompare(a.date));
+
+    save();
+    if (typeof renderActivePage === 'function') renderActivePage();
+    
+    document.getElementById('trade-euro-amount').value = '';
+    if (typeof showToast === 'function') showToast(`✅ Dépôt de ${fmt(amount)} € enregistré`, 'success');
+    return; // On s'arrête ici, le reste du code ne s'exécute pas.
+  }
+
   const pair = document.getElementById('trade-pair').value.trim().toUpperCase();
   const amount = parseFloat(document.getElementById('trade-amount').value);
   const price = parseFloat(document.getElementById('trade-price').value);
@@ -400,6 +445,8 @@ function renderDcaAdvice(opens) {
 function renderTrades() {
   if (!state || !state.trades) return;
 
+  renderUsdcDeposits();
+
   renderTradingStats();
 
   const allOpens = state.trades.filter(t => t.side === 'buy' && !t.soldBy);
@@ -623,4 +670,71 @@ function stopRefreshTimer() {
     clearInterval(refreshTimerInterval);
     refreshTimerInterval = null;
   }
+}
+
+async function deleteUsdcDeposit(id) {
+  if (!confirm('Supprimer ce dépôt ?')) return;
+  const { error } = await window.sbClient.from('usdc_deposits').delete().eq('id', id);
+  if (error) return alert("Erreur de suppression.");
+  
+  state.usdcDeposits = state.usdcDeposits.filter(d => d.id !== id);
+  save();
+  if (typeof renderActivePage === 'function') renderActivePage();
+}
+
+function renderUsdcDeposits() {
+  const tbody = document.getElementById('usdc-deposits-list');
+  const tfoot = document.getElementById('usdc-deposits-total');
+  if (!tbody || !tfoot) return;
+
+  if (!state.usdcDeposits) state.usdcDeposits = [];
+
+  // 1. Récupérer les filtres
+  const startF = document.getElementById('filter-dep-start')?.value;
+  const endF = document.getElementById('filter-dep-end')?.value;
+
+  // 2. Filtrer les données
+  let filtered = [...state.usdcDeposits];
+  if (startF) filtered = filtered.filter(d => d.date >= startF);
+  if (endF) filtered = filtered.filter(d => d.date <= endF);
+
+  // 3. Trier par date décroissante
+  filtered.sort((a, b) => b.date.localeCompare(a.date));
+
+  // 4. Afficher les lignes
+  if (filtered.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="3" style="text-align:center; padding:20px; color:var(--text3)">Aucun dépôt trouvé pour cette période.</td></tr>';
+    tfoot.innerHTML = '';
+    return;
+  }
+
+  tbody.innerHTML = filtered.map(d => `
+    <tr>
+      <td style="font-family:var(--font-mono);">${d.date}</td>
+      <td style="color:var(--green); font-weight:600;">${fmt(d.amount)} €</td>
+      <td><button class="btn btn-sm btn-icon btn-red" onclick="deleteUsdcDeposit(${d.id})">✕</button></td>
+    </tr>
+  `).join('');
+
+  // 5. Calculer et afficher le Total
+  const total = filtered.reduce((sum, d) => sum + d.amount, 0);
+  tfoot.innerHTML = `
+    <tr>
+      <td style="text-transform: uppercase; font-size: 10px; letter-spacing: 1px; color: var(--text3); border-bottom: none;">Total</td>
+      <td style="color: var(--blue); font-size: 14px; border-bottom: none;">${fmt(total)} €</td>
+      <td style="border-bottom: none;"></td>
+    </tr>
+  `;
+}
+
+function clearDepositFilters() {
+  if (document.getElementById('filter-dep-start')) document.getElementById('filter-dep-start').value = '';
+  if (document.getElementById('filter-dep-end')) document.getElementById('filter-dep-end').value = '';
+  
+  const filters = getSavedFilters();
+  filters['filter-dep-start'] = '';
+  filters['filter-dep-end'] = '';
+  localStorage.setItem('lifeos_filters', JSON.stringify(filters));
+
+  renderUsdcDeposits();
 }

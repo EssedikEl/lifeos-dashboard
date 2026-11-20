@@ -214,6 +214,15 @@ async function load(isManual = false) {
       cloudState.savingsAccountId = setData.savings_account_id;
     }
 
+    // Fetch USDC Deposits
+    const { data: depData, error: depError } = await window.sbClient
+      .from('usdc_deposits').select('*').order('date', { ascending: false });
+    if (depError) throw depError;
+    
+    cloudState.usdcDeposits = (depData || []).map(d => ({
+      id: d.id, date: d.date, amount: parseFloat(d.amount)
+    }));
+
   } catch (e) {
     console.error("❌ Cannot reach Cloud. Falling back to localStorage:", e);
     if (localState) {
