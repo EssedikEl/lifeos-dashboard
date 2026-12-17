@@ -1,6 +1,6 @@
 // sw.js — LifeOS service worker
 
-const CACHE_NAME = 'lifeos-cache-v8';
+const CACHE_NAME = 'lifeos-cache-v9';
 
 const APP_SHELL = [
   './',
@@ -8,6 +8,7 @@ const APP_SHELL = [
   './manifest.json',
   './css/style.css',
   './css/pro.css',
+  './css/recipes.css',
   './js/chart_theme.js',
   './js/auth.js',
   './js/supabase.js',
@@ -28,6 +29,7 @@ const APP_SHELL = [
   './js/monthly_report.js',
   './js/theme.js',
   './js/weather.js',
+  './js/recipes.js',
   './icons/icon-192.png',
   './icons/icon-512.png'
 ];

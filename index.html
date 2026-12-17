@@ -11,6 +11,7 @@
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <link rel="stylesheet" href="css/style.css?v=6">
   <link rel="stylesheet" href="css/pro.css?v=6">
+  <link rel="stylesheet" href="css/recipes.css?v=6">
   <style>
     .agenda-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; text-align: center; }
     .agenda-header-day { font-size: 10px; font-weight: 600; color: var(--text3); text-transform: uppercase; padding: 4px 0; }
@@ -75,6 +76,7 @@
     <div class="nav-tab" onclick="showPage('tasks')">Tasks & Events</div>
     <div class="nav-tab" onclick="showPage('candidatures')">Candidatures</div>
     <div class="nav-tab" onclick="showPage('acurast')">Acurast</div>
+    <div class="nav-tab" onclick="showPage('recipes')">Recettes</div>
     
     <div id="weather-widget" style="display:none; margin-top: auto; padding: 12px; background: var(--bg3); border: 1px solid var(--border); border-radius: 10px; flex-direction: column; gap: 4px;">
       <div class="flex items-center gap8">
@@ -703,6 +705,21 @@
       </div>
     </div>
 
+    <div id="page-recipes" class="page">
+      <div class="mb16">
+        <div style="font-size:22px;font-weight:700;letter-spacing:-0.5px">Recettes</div>
+        <div class="text-muted" style="font-size:13px;margin-top:3px">Ton carnet — clique une recette pour lancer le mode cuisine</div>
+      </div>
+      <div class="flex justify-between items-center mb16">
+        <div class="sec-title">Carnet de recettes</div>
+        <button class="btn btn-green" onclick="openRecipeEditor()">+ Nouvelle recette</button>
+      </div>
+      <div class="recipes-grid" id="recipes-grid"></div>
+      <div id="recipes-empty" class="card text-muted" style="display:none; text-align:center; padding:40px 20px; font-size:13px">
+        Aucune recette pour l’instant — ajoute ta première avec le bouton ci-dessus.
+      </div>
+    </div>
+
     <div id="page-candidatures" class="page">
       <div class="flex gap16 mb16 trading-layout" style="align-items:flex-start; flex-wrap:wrap">
         <div style="flex:1; min-width:280px">
@@ -921,6 +938,66 @@
     </div>
   </div>
 
+  <!-- Modal Recette (éditeur PC) -->
+  <div class="modal-overlay" id="modal-recipe-editor">
+    <div class="modal" style="max-width: 660px;">
+      <div class="modal-title">
+        <span id="recipe-modal-title">Nouvelle recette</span>
+        <button class="modal-close" onclick="closeModal('modal-recipe-editor')">✕</button>
+      </div>
+      <input type="hidden" id="recipe-id">
+
+      <div class="form-row">
+        <div class="form-group"><div class="form-label">Titre</div><input type="text" id="recipe-title" placeholder="Crème brûlée"></div>
+      </div>
+      <div class="form-row cols2">
+        <div class="form-group"><div class="form-label">Catégorie</div>
+          <select id="recipe-category">
+            <option>Petit-déj</option><option>Entrée</option><option selected>Plat</option>
+            <option>Dessert</option><option>Snack</option><option>Boisson</option>
+          </select>
+        </div>
+        <div class="form-group"><div class="form-label">Portions</div><input type="number" id="recipe-servings" min="1" value="2"></div>
+      </div>
+      <div class="form-row cols3">
+        <div class="form-group"><div class="form-label">Préparation (min)</div><input type="number" id="recipe-prep" min="0" placeholder="0"></div>
+        <div class="form-group"><div class="form-label">Cuisson (min)</div><input type="number" id="recipe-cook" min="0" placeholder="0"></div>
+        <div class="form-group"><div class="form-label">Image (URL, optionnel)</div><input type="text" id="recipe-image" placeholder="https://..."></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><div class="form-label">Description (optionnel)</div><input type="text" id="recipe-desc" placeholder="Une tarte…"></div>
+      </div>
+
+      <div class="sec-head" style="margin-top:14px;">
+        <div class="sec-title" style="font-size:13px;">Ingrédients</div>
+        <button class="btn btn-sm" onclick="addIngredientRow()">+ Ajouter</button>
+      </div>
+      <div id="recipe-ingredients-editor"></div>
+
+      <div class="sec-head" style="margin-top:14px;">
+        <div class="sec-title" style="font-size:13px;">Étapes</div>
+        <button class="btn btn-sm" onclick="addStepRow()">+ Ajouter</button>
+      </div>
+      <div id="recipe-steps-editor"></div>
+
+      <button class="btn btn-green w100 mt16" onclick="saveRecipe()">Enregistrer la recette</button>
+    </div>
+  </div>
+
+  <!-- Mode Cuisine plein écran -->
+  <div id="cooking-overlay" class="cooking-overlay">
+    <div class="cooking-top">
+      <button class="cooking-close" onclick="closeCookingMode()">✕</button>
+      <div class="cooking-progress-wrap"><div class="cooking-progress-bar" id="cooking-progress-bar"></div></div>
+      <div class="cooking-counter" id="cooking-counter"></div>
+    </div>
+    <div class="cooking-content" id="cooking-content"></div>
+    <div class="cooking-nav">
+      <button id="cooking-prev" class="btn" onclick="cookingPrev()">← Précédent</button>
+      <button id="cooking-next" class="btn btn-green" onclick="cookingNext()">Suivant →</button>
+    </div>
+  </div>
+
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <script src="js/chart_theme.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -944,6 +1021,7 @@
   <script src="js/monthly_report.js"></script>
   <script src="js/theme.js"></script>
   <script src="js/weather.js"></script>
+  <script src="js/recipes.js"></script>
   <script>
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {

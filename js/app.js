@@ -121,6 +121,9 @@ function renderActivePage() {
       case 'acurast':
         if (typeof renderAcurast === 'function') renderAcurast();
         break;
+      case 'recipes':
+        if (typeof renderRecipes === 'function') renderRecipes();
+        break;
     }
   }, 50);
 }
